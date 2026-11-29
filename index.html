@@ -56,7 +56,7 @@
 
     <!-- Panel IA Gemini -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Gemini IA</h2>
+      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Catálogo TXT &amp; Gemini IA</h2>
 
       <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
         <input type="password" id="geminiApiKeyInput" placeholder="Pega tu Gemini API Key..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-purple-500" />
@@ -70,6 +70,9 @@
         <button id="aiGroupBtn" disabled class="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           ✨ Agrupar Categorías (IA)
         </button>
+        <button id="txtBulkEpgBtn" disabled class="bg-teal-600 hover:bg-teal-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          ⚡ Auto-Asignar EPG (TXT)
+        </button>
         <button id="aiEpgBtn" disabled class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           🤖 Auto-Asignar EPG (IA)
         </button>
@@ -79,7 +82,7 @@
         </label>
       </div>
 
-      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Guarda tu API Key y carga una lista M3U para usar la IA.</p>
+      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Usa "⚡ Auto-Asignar EPG (TXT)" al instante o guarda tu API Key para usar Gemini IA.</p>
     </div>
   </section>
 
@@ -145,6 +148,7 @@
     const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
     const geminiModelSelect = document.getElementById('geminiModelSelect');
     const aiGroupBtn = document.getElementById('aiGroupBtn');
+    const txtBulkEpgBtn = document.getElementById('txtBulkEpgBtn');
     const aiEpgBtn = document.getElementById('aiEpgBtn');
     const overwriteEpgCheckbox = document.getElementById('overwriteEpgCheckbox');
     const aiStatus = document.getElementById('aiStatus');
@@ -229,9 +233,44 @@
         txtCatalogStatus.textContent = 'Catálogo TXT: sube lista_todos_los_ids.txt al repo o usa "📋 IDs .TXT".';
         txtCatalogStatus.className = 'text-xs text-teal-400/90 mt-1';
       }
+      updateButtonStates();
     }
 
     loadDefaultTxtCatalog();
+
+    // ==========================================
+    // ASIGNACIÓN EN MASA DESDE lista_todos_los_ids.txt
+    // ==========================================
+    txtBulkEpgBtn.addEventListener('click', () => {
+      if (!window.epgCatalog || !Array.isArray(window.epgCatalog.entries) || window.epgCatalog.entries.length === 0) {
+        aiStatus.textContent = '⚠️ El catálogo lista_todos_los_ids.txt aún no está cargado.';
+        aiStatus.className = 'text-xs text-amber-400 mt-1.5';
+        return;
+      }
+      if (channels.length === 0) return;
+
+      const overwrite = overwriteEpgCheckbox.checked;
+      let assignedCount = 0;
+      let skippedCount = 0;
+
+      for (const ch of channels) {
+        if (!overwrite && ch.tvgId) {
+          skippedCount++;
+          continue;
+        }
+
+        const matches = window.epgCatalog.search(ch.name, 1);
+        if (matches && matches.length > 0 && matches[0].score >= 70) {
+          ch.tvgId = matches[0].id;
+          assignedCount++;
+        }
+      }
+
+      filterChannels();
+      const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían ID)` : '';
+      aiStatus.textContent = `⚡ Asignación en masa (TXT): ${assignedCount} IDs asignados${extraNote}.`;
+      aiStatus.className = 'text-xs text-emerald-400 mt-1.5';
+    });
 
     // ==========================================
     // BUSCADOR EN TIEMPO REAL DE EPG IDS (ej. "espn")
@@ -534,8 +573,10 @@
     }
 
     function updateButtonStates() {
+      const hasTxt = Boolean(window.epgCatalog && Array.isArray(window.epgCatalog.entries) && window.epgCatalog.entries.length > 0);
       exportBtn.disabled = channels.length === 0 || isAiBusy;
       aiGroupBtn.disabled = channels.length === 0 || isAiBusy;
+      txtBulkEpgBtn.disabled = !(channels.length > 0 && hasTxt) || isAiBusy;
       aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0) || isAiBusy;
     }
 
