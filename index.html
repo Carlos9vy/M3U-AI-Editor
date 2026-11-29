@@ -51,7 +51,7 @@
         </label>
       </div>
       <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
-      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar (puedes subir lista_todos_los_ids.txt).</p>
+      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar (sube lista_todos_los_ids.txt).</p>
     </div>
 
     <!-- Panel IA Gemini -->
@@ -93,7 +93,7 @@
   </section>
 
   <!-- TABLA DE CANALES -->
-  <main class="max-w-7xl mx-auto px-4 pb-12">
+  <main class="max-w-7xl mx-auto px-4 pb-24">
     <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
       <table class="w-full text-left border-collapse text-sm">
         <thead>
@@ -101,7 +101,7 @@
             <th class="p-3 w-12">#</th>
             <th class="p-3 min-w-[200px]">Nombre del Canal</th>
             <th class="p-3 min-w-[180px]">Categoría (group-title)</th>
-            <th class="p-3 min-w-[220px]">EPG ID (tvg-id)</th>
+            <th class="p-3 min-w-[240px]">EPG ID (tvg-id)</th>
             <th class="p-3 w-16 text-center">Acción</th>
           </tr>
         </thead>
@@ -116,18 +116,19 @@
     </div>
   </main>
 
-  <!-- LISTA DESPLEGABLE DE IDS EPG -->
-  <datalist id="epgIdList"></datalist>
+  <!-- DESPLEGABLE FLOTANTE INTEGRADO EN EL CAMPO EPG ID -->
+  <div id="inlineEpgDropdown" class="hidden fixed z-50 bg-slate-900 border border-sky-500/70 rounded-lg shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-800"></div>
 
-  <!-- MÓDULOS EXTERNOS DEL CATÁLOGO TXT -->
+  <!-- MOTOR DE BÚSQUEDA DEL CATÁLOGO TXT (SIN PANEL INFERIOR) -->
   <script src="epg-matcher.js"></script>
-  <script src="epg-ui.js"></script>
 
   <script>
     // ESTADO GLOBAL DE LA APP
     let channels = [];
     let epgChannels = [];
     let isAiBusy = false;
+    let activeEpgInput = null;
+    let activeChannelId = null;
     const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
 
     const m3uInput = document.getElementById('m3uInput');
@@ -135,6 +136,7 @@
     const searchInput = document.getElementById('searchInput');
     const channelCount = document.getElementById('channelCount');
     const tableBody = document.getElementById('channelTableBody');
+    const inlineEpgDropdown = document.getElementById('inlineEpgDropdown');
 
     const epgUrlInput = document.getElementById('epgUrlInput');
     const loadEpgUrlBtn = document.getElementById('loadEpgUrlBtn');
@@ -142,7 +144,6 @@
     const idTxtFileInput = document.getElementById('idTxtFileInput');
     const epgStatus = document.getElementById('epgStatus');
     const txtCatalogStatus = document.getElementById('txtCatalogStatus');
-    const epgIdList = document.getElementById('epgIdList');
 
     const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
     const geminiModelSelect = document.getElementById('geminiModelSelect');
@@ -183,7 +184,6 @@
         } catch (_) {}
       }
 
-      // Fusionar IDs del TXT con epgChannels para el datalist y la IA
       const existingIds = new Set(epgChannels.map(e => e.id));
       for (const entry of window.epgCatalog.entries) {
         if (!existingIds.has(entry.id)) {
@@ -192,7 +192,6 @@
         }
       }
 
-      populateEpgDatalist(epgChannels);
       txtCatalogStatus.textContent = `✅ Catálogo TXT: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
       updateButtonStates();
     }
@@ -208,7 +207,6 @@
       idTxtFileInput.value = '';
     });
 
-    // Restaurar TXT guardado al iniciar
     window.addEventListener('DOMContentLoaded', () => {
       try {
         const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
@@ -216,6 +214,96 @@
           syncTxtCatalogToApp(savedTxt, false);
         }
       } catch (_) {}
+    });
+
+    // ==========================================
+    // BUSCADOR INTEGRADO EN CADA CAMPO EPG ID
+    // ==========================================
+    function openInlineEpgSearch(inputEl, channelId) {
+      activeEpgInput = inputEl;
+      activeChannelId = channelId;
+      updateInlineEpgDropdown();
+    }
+
+    function updateInlineEpgDropdown() {
+      if (!activeEpgInput) return;
+
+      const channel = channels.find(c => c.id === activeChannelId);
+      const typed = activeEpgInput.value.trim();
+      const query = typed || (channel ? channel.name : '');
+
+      let results = [];
+      if (window.epgCatalog && window.epgCatalog.entries.length > 0 && query) {
+        results = window.epgCatalog.search(query, 25).map(m => ({
+          id: m.id,
+          source: m.sourceLabel
+        }));
+      } else if (epgChannels.length > 0 && query) {
+        const qLower = query.toLowerCase();
+        results = epgChannels
+          .filter(e => e.id.toLowerCase().includes(qLower) || (e.name && e.name.toLowerCase().includes(qLower)))
+          .slice(0, 25)
+          .map(e => ({ id: e.id, source: e.name || 'XMLTV' }));
+      }
+
+      if (results.length === 0) {
+        inlineEpgDropdown.classList.add('hidden');
+        return;
+      }
+
+      const rect = activeEpgInput.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const dropdownWidth = Math.max(rect.width, 260);
+
+      inlineEpgDropdown.style.width = `${Math.min(dropdownWidth, window.innerWidth - 16)}px`;
+      inlineEpgDropdown.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8))}px`;
+
+      if (spaceBelow < 220 && rect.top > 220) {
+        inlineEpgDropdown.style.top = 'auto';
+        inlineEpgDropdown.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+      } else {
+        inlineEpgDropdown.style.bottom = 'auto';
+        inlineEpgDropdown.style.top = `${rect.bottom + 4}px`;
+      }
+
+      inlineEpgDropdown.innerHTML = results.map(item => `
+        <button type="button"
+          onmousedown="selectInlineEpgId('${escapeJs(item.id)}')"
+          class="w-full text-left px-3 py-2 hover:bg-sky-900/50 active:bg-sky-800/60 flex items-center justify-between gap-2 transition">
+          <span class="text-xs font-semibold text-sky-300 break-all">${escapeHtmlText(item.id)}</span>
+          <span class="text-[10px] text-slate-400 shrink-0">${escapeHtmlText(item.source)}</span>
+        </button>
+      `).join('');
+
+      inlineEpgDropdown.classList.remove('hidden');
+    }
+
+    function selectInlineEpgId(chosenId) {
+      if (activeEpgInput && activeChannelId !== null) {
+        activeEpgInput.value = chosenId;
+        updateChannel(activeChannelId, 'tvgId', chosenId);
+      }
+      closeInlineEpgDropdown();
+    }
+
+    function closeInlineEpgDropdown() {
+      inlineEpgDropdown.classList.add('hidden');
+      activeEpgInput = null;
+      activeChannelId = null;
+    }
+
+    document.addEventListener('click', (e) => {
+      if (activeEpgInput && e.target !== activeEpgInput && !inlineEpgDropdown.contains(e.target)) {
+        closeInlineEpgDropdown();
+      }
+    });
+
+    window.addEventListener('scroll', () => {
+      if (activeEpgInput) updateInlineEpgDropdown();
+    }, true);
+
+    window.addEventListener('resize', () => {
+      if (activeEpgInput) updateInlineEpgDropdown();
     });
 
     // ==========================================
@@ -404,8 +492,6 @@
           }
         }
 
-        populateEpgDatalist(epgChannels);
-
         epgStatus.textContent = `✅ EPG cargada: ${epgChannels.length} IDs disponibles.`;
         epgStatus.className = 'text-xs text-emerald-400 mt-1.5';
         updateButtonStates();
@@ -414,15 +500,6 @@
         epgStatus.textContent = `❌ Error al parsear XML: ${e.message}`;
         epgStatus.className = 'text-xs text-rose-400 mt-1.5';
       }
-    }
-
-    function populateEpgDatalist(list) {
-      const optionsHtml = list.slice(0, 2500).map(ch => {
-        const label = ch.name ? `${ch.id} — ${ch.name}` : ch.id;
-        return `<option value="${escapeHtml(ch.id)}" label="${escapeHtml(label)}"></option>`;
-      }).join('');
-
-      epgIdList.innerHTML = optionsHtml;
     }
 
     function updateButtonStates() {
@@ -655,7 +732,10 @@ ${JSON.stringify(epgCatalog)}`;
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm text-amber-300" />
           </td>
           <td class="p-2.5">
-            <input type="text" list="epgIdList" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
+            <input type="text" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
+              autocomplete="off"
+              onfocus="openInlineEpgSearch(this, ${ch.id})"
+              oninput="updateChannel(${ch.id}, 'tvgId', this.value); updateInlineEpgDropdown()"
               onchange="updateChannel(${ch.id}, 'tvgId', this.value)"
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-sky-500 rounded px-2 py-1 text-sm text-sky-300" />
           </td>
@@ -681,6 +761,7 @@ ${JSON.stringify(epgCatalog)}`;
     searchInput.addEventListener('input', filterChannels);
 
     function filterChannels() {
+      closeInlineEpgDropdown();
       const q = searchInput.value.toLowerCase();
       const filtered = channels.filter(c =>
         c.name.toLowerCase().includes(q) ||
@@ -704,17 +785,4 @@ ${JSON.stringify(epgCatalog)}`;
       });
 
       const blob = new Blob([m3uOutput], { type: 'audio/x-mpegurl' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'lista_editada.m3u';
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    function escapeHtml(text) {
-      return String(text || '').replace(/"/g, '&quot;');
-    }
-  </script>
-</body>
-</html>
+      const url = URL.
