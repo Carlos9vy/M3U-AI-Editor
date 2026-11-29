@@ -113,7 +113,7 @@
       <table class="w-full text-left border-collapse text-sm">
         <thead>
           <tr class="bg-slate-800/80 text-slate-300 text-xs uppercase">
-            <th class="p-3 w-12">#</th>
+            <th class="p-3 min-w-[92px]"># / Logo</th>
             <th class="p-3 min-w-[200px]">Nombre del Canal</th>
             <th class="p-3 min-w-[180px]">Categoría (group-title)</th>
             <th class="p-3 min-w-[240px]">EPG ID (tvg-id)</th>
@@ -134,16 +134,69 @@
   <!-- MENÚ DESPLEGABLE DE COINCIDENCIAS EPG -->
   <div id="epgSearchMenu" class="hidden fixed z-50 bg-slate-900 border border-sky-500 rounded-lg shadow-2xl max-h-60 overflow-y-auto divide-y divide-slate-800"></div>
 
+  <!-- MODAL PARA EDITAR LOGO DEL CANAL (URL O ARCHIVO DEL DISPOSITIVO) -->
+  <div id="logoEditorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-amber-300">Logo del Canal</h3>
+          <p id="logoModalChannelName" class="text-xs text-slate-400 mt-0.5 truncate"></p>
+        </div>
+        <button type="button" onclick="closeLogoModal()" class="text-slate-400 hover:text-slate-200 text-lg leading-none px-1.5 py-0.5">✕</button>
+      </div>
+
+      <div class="flex items-center gap-4 bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div class="w-16 h-16 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+          <img id="logoModalPreviewImg" src="" alt="Vista previa" class="w-full h-full object-contain hidden" />
+          <span id="logoModalPreviewEmpty" class="text-xs text-slate-500">Sin logo</span>
+        </div>
+        <div class="text-xs text-slate-400 space-y-1 min-w-0">
+          <p class="text-slate-200 font-medium">Vista previa actual</p>
+          <p id="logoModalCurrentInfo" class="truncate text-[11px] text-slate-500"></p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-slate-300">1. Pegar URL del logo</label>
+        <input type="text" id="logoModalUrlInput" oninput="syncLogoModalPreview()" placeholder="https://ejemplo.com/logo.png"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-sm text-amber-200" />
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-slate-300">2. O subir imagen desde tu teléfono o PC</label>
+        <label class="cursor-pointer w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-3 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition">
+          <span>📁 Elegir archivo de imagen (PNG, JPG, WEBP...)</span>
+          <input type="file" id="logoModalFileInput" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="clearLogoInModal()" class="text-xs text-rose-400 hover:text-rose-300 bg-rose-950/40 px-3 py-2 rounded-lg transition">
+          🗑️ Quitar logo
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeLogoModal()" class="text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg transition">
+            Cancelar
+          </button>
+          <button type="button" onclick="saveLogoFromModal()" class="text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 px-4 py-2 rounded-lg transition">
+            Guardar logo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="epg-matcher.js"></script>
 
   <script>
     // ESTADO GLOBAL DE LA APP
     let channels = [];
     let epgChannels = [];
-    let logoEntries = []; // { key, normKey, url }
+    let logoEntries = [];
     let isAiBusy = false;
     let currentEpgInput = null;
     let currentChannelId = null;
+    let editingLogoChannelId = null;
 
     const DEFAULT_IDS_TXT_URL = './lista_todos_los_ids.txt';
     const DEFAULT_LOGOS_TXT_URL = './urls_estandarizadas.txt';
@@ -188,6 +241,14 @@
     const overwriteLogoCheckbox = document.getElementById('overwriteLogoCheckbox');
     const aiStatus = document.getElementById('aiStatus');
 
+    const logoEditorModal = document.getElementById('logoEditorModal');
+    const logoModalChannelName = document.getElementById('logoModalChannelName');
+    const logoModalPreviewImg = document.getElementById('logoModalPreviewImg');
+    const logoModalPreviewEmpty = document.getElementById('logoModalPreviewEmpty');
+    const logoModalCurrentInfo = document.getElementById('logoModalCurrentInfo');
+    const logoModalUrlInput = document.getElementById('logoModalUrlInput');
+    const logoModalFileInput = document.getElementById('logoModalFileInput');
+
     // Cargar API Key y modelo guardados en localStorage
     geminiApiKeyInput.value = localStorage.getItem('m3u_gemini_api_key') || '';
     if (localStorage.getItem('m3u_gemini_model')) {
@@ -203,52 +264,14 @@
     });
 
     // ==========================================
-    // NORMALIZACIÓN Y CATÁLOGO DE LOGOS (.TXT)
+    // MODAL DE LOGO POR CANAL (URL O ARCHIVO)
     // ==========================================
-    function normalizeLogoText(str) {
-      return String(str || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\b(fhd|uhd|4k|hd|sd|latam|mexico|mx|colombia|co|ecuador|ec|peru|pe|chile|cl|argentina|ar|venezuela|ve|espana|es|uruguay|uy|bolivia|bo|guatemala|gt|costa rica|cr|paraguay|py|panama|pa|us)\b/gi, ' ')
-        .replace(/[^a-z0-9+]/g, '');
-    }
+    function openLogoModal(channelId) {
+      const ch = channels.find(c => c.id === channelId);
+      if (!ch) return;
 
-    function parseLogosTxt(rawText) {
-      const lines = String(rawText || '').split(/\r?\n/);
-      const parsed = [];
-      const seenUrls = new Map();
-
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line || line.startsWith('#')) continue;
-
-        const eqIndex = line.indexOf('=');
-        if (eqIndex === -1) continue;
-
-        const key = line.slice(0, eqIndex).trim();
-        const url = line.slice(eqIndex + 1).trim();
-        if (!key || !/^https?:\/\//i.test(url)) continue;
-
-        const normKey = normalizeLogoText(key);
-        if (!seenUrls.has(key.toLowerCase())) {
-          seenUrls.set(key.toLowerCase(), url);
-          parsed.push({
-            key,
-            lowerKey: key.toLowerCase(),
-            normKey,
-            url
-          });
-        }
-      }
-
-      return parsed;
-    }
-
-    function applyLogoCatalog(rawText, save = true, labelPrefix = 'Logos TXT') {
-      const parsed = parseLogosTxt(rawText);
-      if (parsed.length === 0) {
-        logoCatalogStatus.textContent = `${labelPrefix}: no se encontraron URLs válidas.`;
+      editingLogoChannelId = channelId;
+      logoModalChannelName.textContent = `#${ch.id + 1} — ${ch.name}`; logoModalUrlInput.value = ch.tvgLogo \vert{}\vert{} ''; logoModalFileInput.value = ''; syncLogoModalPreview(); logoEditorModal.classList.remove('hidden'); }  function closeLogoModal() { logoEditorModal.classList.add('hidden'); editingLogoChannelId = null; }  function syncLogoModalPreview() { const val = logoModalUrlInput.value.trim(); if (!val) { logoModalPreviewImg.classList.add('hidden'); logoModalPreviewImg.removeAttribute('src'); logoModalPreviewEmpty.classList.remove('hidden'); logoModalCurrentInfo.textContent = 'Sin URL ni imagen seleccionada'; return; }  logoModalPreviewImg.src = val; logoModalPreviewImg.classList.remove('hidden'); logoModalPreviewEmpty.classList.add('hidden'); logoModalCurrentInfo.textContent = val.startsWith('data:image/') ? 'Imagen local cargada desde dispositivo' : val; }  logoModalPreviewImg.addEventListener('error', () => { logoModalPreviewImg.classList.add('hidden'); logoModalPreviewEmpty.textContent = 'Error'; logoModalPreviewEmpty.classList.remove('hidden'); });  logoModalFileInput.addEventListener('change', (e) => { const file = e.target.files && e.target.files[0]; if (!file) return;  const reader = new FileReader(); reader.onload = (ev) => { logoModalUrlInput.value = String(ev.target.result \vert{}\vert{} ''); syncLogoModalPreview(); }; reader.readAsDataURL(file); });  function clearLogoInModal() { logoModalUrlInput.value = ''; logoModalFileInput.value = ''; syncLogoModalPreview(); }  function saveLogoFromModal() { if (editingLogoChannelId === null) return; const ch = channels.find(c => c.id === editingLogoChannelId); if (ch) { ch.tvgLogo = logoModalUrlInput.value.trim(); } closeLogoModal(); filterChannels(); }  // ========================================== // NORMALIZACIÓN Y CATÁLOGO DE LOGOS (.TXT) // ========================================== function normalizeLogoText(str) { return String(str \vert{}\vert{} '') .toLowerCase() .normalize('NFD') .replace(/[\u0300-\u036f]/g, '') .replace(/\b(fhd\vert{}uhd\vert{}4k\vert{}hd\vert{}sd\vert{}latam\vert{}mexico\vert{}mx\vert{}colombia\vert{}co\vert{}ecuador\vert{}ec\vert{}peru\vert{}pe\vert{}chile\vert{}cl\vert{}argentina\vert{}ar\vert{}venezuela\vert{}ve\vert{}espana\vert{}es\vert{}uruguay\vert{}uy\vert{}bolivia\vert{}bo\vert{}guatemala\vert{}gt\vert{}costa rica\vert{}cr\vert{}paraguay\vert{}py\vert{}panama\vert{}pa\vert{}us)\b/gi, ' ') .replace(/[^a-z0-9+]/g, ''); }  function parseLogosTxt(rawText) { const lines = String(rawText \vert{}\vert{} '').split(/\r?\n/); const parsed = []; const seenKeys = new Set();  for (const rawLine of lines) { const line = rawLine.trim(); if (!line \vert{}\vert{} line.startsWith('#')) continue;  const eqIndex = line.indexOf('='); if (eqIndex === -1) continue;  const key = line.slice(0, eqIndex).trim(); const url = line.slice(eqIndex + 1).trim(); if (!key \vert{}\vert{} !/^https?:\/\//i.test(url)) continue;  const lowerKey = key.toLowerCase(); if (!seenKeys.has(lowerKey)) { seenKeys.add(lowerKey); parsed.push({ key, lowerKey, normKey: normalizeLogoText(key), url }); } }  return parsed; }  function applyLogoCatalog(rawText, save = true, labelPrefix = 'Logos TXT') { const parsed = parseLogosTxt(rawText); if (parsed.length === 0) { logoCatalogStatus.textContent = `${labelPrefix}: no se encontraron URLs válidas.`;
         return false;
       }
 
@@ -260,7 +283,7 @@
         } catch (_) {}
       }
 
-      logoCatalogStatus.textContent = `✅ ${labelPrefix}: ${logoEntries.length} logos cargados.`;
+      logoCatalogStatus.textContent = `✅ ${labelPrefix}:${logoEntries.length} logos cargados.`;
       logoCatalogStatus.className = 'text-xs text-emerald-400 mt-1';
       updateButtonStates();
       return true;
@@ -273,91 +296,7 @@
       logoCatalogStatus.textContent = 'Leyendo archivo de logos TXT...';
       const reader = new FileReader();
       reader.onload = (ev) => {
-        applyLogoCatalog(ev.target.result || '', true, `Logos (${file.name})`);
-      };
-      reader.onerror = () => {
-        logoCatalogStatus.textContent = '❌ Error al leer el archivo de logos TXT';
-      };
-      reader.readAsText(file, 'utf-8');
-    });
-
-    async function loadDefaultLogoCatalog() {
-      try {
-        const res = await fetch(DEFAULT_LOGOS_TXT_URL, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          if (applyLogoCatalog(text, false, 'Predeterminado (urls_estandarizadas.txt)')) {
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn('No se pudo cargar urls_estandarizadas.txt por fetch:', err);
-      }
-
-      const savedLogos = localStorage.getItem(LOGOS_STORAGE_KEY);
-      if (savedLogos) {
-        applyLogoCatalog(savedLogos, false, 'Logos TXT guardados');
-      } else {
-        logoCatalogStatus.textContent = 'Logos TXT: sube urls_estandarizadas.txt al repo o usa "🖼️ Logos .TXT".';
-        logoCatalogStatus.className = 'text-xs text-amber-300/90 mt-1';
-      }
-      updateButtonStates();
-    }
-
-    loadDefaultLogoCatalog();
-
-    function findLogoForChannel(ch) {
-      if (!logoEntries.length) return '';
-
-      const rawId = String(ch.tvgId || '').trim().toLowerCase();
-      if (rawId) {
-        const exactId = logoEntries.find(e => e.lowerKey === rawId);
-        if (exactId) return exactId.url;
-      }
-
-      const normId = normalizeLogoText(ch.tvgId);
-      if (normId) {
-        const matchNormId = logoEntries.find(e => e.normKey === normId);
-        if (matchNormId) return matchNormId.url;
-      }
-
-      const normName = normalizeLogoText(ch.name);
-      if (normName) {
-        const exactNormName = logoEntries.find(e => e.normKey === normName);
-        if (exactNormName) return exactNormName.url;
-
-        const includesMatch = logoEntries.find(e =>
-          (e.normKey.length >= 4 && normName.includes(e.normKey)) ||
-          (normName.length >= 4 && e.normKey.includes(normName))
-        );
-        if (includesMatch) return includesMatch.url;
-      }
-
-      return '';
-    }
-
-    bulkLogoBtn.addEventListener('click', () => {
-      if (channels.length === 0 || logoEntries.length === 0) return;
-
-      const overwrite = overwriteLogoCheckbox.checked;
-      let assignedCount = 0;
-      let skippedCount = 0;
-
-      for (const ch of channels) {
-        if (!overwrite && ch.tvgLogo) {
-          skippedCount++;
-          continue;
-        }
-
-        const matchedUrl = findLogoForChannel(ch);
-        if (matchedUrl) {
-          ch.tvgLogo = matchedUrl;
-          assignedCount++;
-        }
-      }
-
-      filterChannels();
-      const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían logo)` : '';
+        applyLogoCatalog(ev.target.result || '', true, `Logos (${file.name})`); }; reader.onerror = () => { logoCatalogStatus.textContent = '❌ Error al leer el archivo de logos TXT'; }; reader.readAsText(file, 'utf-8'); });  async function loadDefaultLogoCatalog() { try { const res = await fetch(DEFAULT_LOGOS_TXT_URL, { cache: 'no-store' }); if (res.ok) { const text = await res.text(); if (applyLogoCatalog(text, false, 'Predeterminado (urls_estandarizadas.txt)')) { return; } } } catch (err) { console.warn('No se pudo cargar urls_estandarizadas.txt por fetch:', err); }  const savedLogos = localStorage.getItem(LOGOS_STORAGE_KEY); if (savedLogos) { applyLogoCatalog(savedLogos, false, 'Logos TXT guardados'); } else { logoCatalogStatus.textContent = 'Logos TXT: sube urls_estandarizadas.txt al repo o usa "🖼️ Logos .TXT".'; logoCatalogStatus.className = 'text-xs text-amber-300/90 mt-1'; } updateButtonStates(); }  loadDefaultLogoCatalog();  function findLogoForChannel(ch) { if (!logoEntries.length) return '';  const rawId = String(ch.tvgId \vert{}\vert{} '').trim().toLowerCase(); if (rawId) { const exactId = logoEntries.find(e => e.lowerKey === rawId); if (exactId) return exactId.url; }  const normId = normalizeLogoText(ch.tvgId); if (normId) { const matchNormId = logoEntries.find(e => e.normKey === normId); if (matchNormId) return matchNormId.url; }  const normName = normalizeLogoText(ch.name); if (normName) { const exactNormName = logoEntries.find(e => e.normKey === normName); if (exactNormName) return exactNormName.url;  const includesMatch = logoEntries.find(e => (e.normKey.length >= 4 && normName.includes(e.normKey)) \vert{}\vert{} (normName.length >= 4 && e.normKey.includes(normName)) ); if (includesMatch) return includesMatch.url; }  return ''; }  bulkLogoBtn.addEventListener('click', () => { if (channels.length === 0 \vert{}\vert{} logoEntries.length === 0) return;  const overwrite = overwriteLogoCheckbox.checked; let assignedCount = 0; let skippedCount = 0;  for (const ch of channels) { if (!overwrite && ch.tvgLogo) { skippedCount++; continue; }  const matchedUrl = findLogoForChannel(ch); if (matchedUrl) { ch.tvgLogo = matchedUrl; assignedCount++; } }  filterChannels(); const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían logo)` : '';
       aiStatus.textContent = `🖼️ Auto-Logos (TXT): ${assignedCount} logos asignados${extraNote}.`;
       aiStatus.className = 'text-xs text-amber-300 mt-1.5';
     });
@@ -419,7 +358,7 @@
         }
       }
 
-      txtCatalogStatus.textContent = `✅ ${labelPrefix}: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
+      txtCatalogStatus.textContent = `✅ ${labelPrefix}: ${info.totalIds} IDs en${info.totalSources} fuentes.`;
       txtCatalogStatus.className = 'text-xs text-emerald-400 mt-1';
       updateButtonStates();
       return true;
@@ -432,69 +371,7 @@
       txtCatalogStatus.textContent = 'Leyendo archivo TXT...';
       const reader = new FileReader();
       reader.onload = (ev) => {
-        applyTxtCatalog(ev.target.result || '', true, `TXT (${file.name})`);
-      };
-      reader.onerror = () => {
-        txtCatalogStatus.textContent = '❌ Error al leer el archivo TXT';
-      };
-      reader.readAsText(file, 'utf-8');
-    });
-
-    async function loadDefaultTxtCatalog() {
-      try {
-        const res = await fetch(DEFAULT_IDS_TXT_URL, { cache: 'no-store' });
-        if (res.ok) {
-          const text = await res.text();
-          if (applyTxtCatalog(text, false, 'Predeterminado (lista_todos_los_ids.txt)')) {
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn('No se pudo cargar lista_todos_los_ids.txt por fetch:', err);
-      }
-
-      const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
-      if (savedTxt) {
-        applyTxtCatalog(savedTxt, false, 'Catálogo TXT guardado');
-      } else {
-        txtCatalogStatus.textContent = 'Catálogo TXT: sube lista_todos_los_ids.txt al repo o usa "📋 IDs .TXT".';
-        txtCatalogStatus.className = 'text-xs text-teal-400/90 mt-1';
-      }
-      updateButtonStates();
-    }
-
-    loadDefaultTxtCatalog();
-
-    // ==========================================
-    // ASIGNACIÓN EN MASA DESDE lista_todos_los_ids.txt
-    // ==========================================
-    txtBulkEpgBtn.addEventListener('click', () => {
-      if (!window.epgCatalog || !Array.isArray(window.epgCatalog.entries) || window.epgCatalog.entries.length === 0) {
-        aiStatus.textContent = '⚠️ El catálogo lista_todos_los_ids.txt aún no está cargado.';
-        aiStatus.className = 'text-xs text-amber-400 mt-1.5';
-        return;
-      }
-      if (channels.length === 0) return;
-
-      const overwrite = overwriteEpgCheckbox.checked;
-      let assignedCount = 0;
-      let skippedCount = 0;
-
-      for (const ch of channels) {
-        if (!overwrite && ch.tvgId) {
-          skippedCount++;
-          continue;
-        }
-
-        const matches = window.epgCatalog.search(ch.name, 1);
-        if (matches && matches.length > 0 && matches[0].score >= 70) {
-          ch.tvgId = matches[0].id;
-          assignedCount++;
-        }
-      }
-
-      filterChannels();
-      const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían ID)` : '';
+        applyTxtCatalog(ev.target.result || '', true, `TXT (${file.name})`); }; reader.onerror = () => { txtCatalogStatus.textContent = '❌ Error al leer el archivo TXT'; }; reader.readAsText(file, 'utf-8'); });  async function loadDefaultTxtCatalog() { try { const res = await fetch(DEFAULT_IDS_TXT_URL, { cache: 'no-store' }); if (res.ok) { const text = await res.text(); if (applyTxtCatalog(text, false, 'Predeterminado (lista_todos_los_ids.txt)')) { return; } } } catch (err) { console.warn('No se pudo cargar lista_todos_los_ids.txt por fetch:', err); }  const savedTxt = localStorage.getItem(TXT_STORAGE_KEY); if (savedTxt) { applyTxtCatalog(savedTxt, false, 'Catálogo TXT guardado'); } else { txtCatalogStatus.textContent = 'Catálogo TXT: sube lista_todos_los_ids.txt al repo o usa "📋 IDs .TXT".'; txtCatalogStatus.className = 'text-xs text-teal-400/90 mt-1'; } updateButtonStates(); }  loadDefaultTxtCatalog();  // ========================================== // ASIGNACIÓN EN MASA DESDE lista_todos_los_ids.txt // ========================================== txtBulkEpgBtn.addEventListener('click', () => { if (!window.epgCatalog \vert{}\vert{} !Array.isArray(window.epgCatalog.entries) \vert{}\vert{} window.epgCatalog.entries.length === 0) { aiStatus.textContent = '⚠️ El catálogo lista_todos_los_ids.txt aún no está cargado.'; aiStatus.className = 'text-xs text-amber-400 mt-1.5'; return; } if (channels.length === 0) return;  const overwrite = overwriteEpgCheckbox.checked; let assignedCount = 0; let skippedCount = 0;  for (const ch of channels) { if (!overwrite && ch.tvgId) { skippedCount++; continue; }  const matches = window.epgCatalog.search(ch.name, 1); if (matches && matches.length > 0 && matches[0].score >= 70) { ch.tvgId = matches[0].id; assignedCount++; } }  filterChannels(); const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían ID)` : '';
       aiStatus.textContent = `⚡ Asignación en masa (TXT): ${assignedCount} IDs asignados${extraNote}.`;
       aiStatus.className = 'text-xs text-emerald-400 mt-1.5';
     });
@@ -550,15 +427,11 @@
       const safeLeft = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8));
       const spaceBelow = window.innerHeight - rect.bottom;
 
-      epgSearchMenu.style.width = `${Math.min(menuWidth, window.innerWidth - 16)}px`;
-      epgSearchMenu.style.left = `${safeLeft}px`;
+      epgSearchMenu.style.width = `${Math.min(menuWidth, window.innerWidth - 16)}px`; epgSearchMenu.style.left = `${safeLeft}px`;
 
       if (spaceBelow < 210 && rect.top > 210) {
         epgSearchMenu.style.top = 'auto';
-        epgSearchMenu.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-      } else {
-        epgSearchMenu.style.bottom = 'auto';
-        epgSearchMenu.style.top = `${rect.bottom + 4}px`;
+        epgSearchMenu.style.bottom = `${window.innerHeight - rect.top + 4}px`; } else { epgSearchMenu.style.bottom = 'auto'; epgSearchMenu.style.top = `${rect.bottom + 4}px`;
       }
 
       epgSearchMenu.innerHTML = matches.map(item => `
@@ -704,35 +577,13 @@
         parseEPG(xmlText);
       } catch (err) {
         console.error(err);
-        epgStatus.textContent = `❌ Error al leer/descomprimir EPG: ${err.message}`;
-        epgStatus.className = 'text-xs text-rose-400 mt-1.5';
-      }
-    });
-
-    loadEpgUrlBtn.addEventListener('click', async () => {
-      const rawUrl = epgUrlInput.value.trim();
-      if (!rawUrl) return;
-
-      const finalUrl = optimizeGitHubUrl(rawUrl);
-      const wasConverted = finalUrl !== rawUrl;
-
-      epgStatus.textContent = wasConverted
-        ? 'URL de GitHub detectada, intentando vía jsDelivr...'
-        : 'Descargando EPG desde URL...';
-      epgStatus.className = 'text-xs text-sky-400 mt-1.5';
-
-      const attempts = [
-        { label: wasConverted ? 'jsDelivr' : 'directo', target: finalUrl },
-        { label: 'allorigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` },
-        { label: 'corsproxy', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` },
-        { label: 'codetabs', target: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(rawUrl)}` }
+        epgStatus.textContent = `❌ Error al leer/descomprimir EPG: ${err.message}`; epgStatus.className = 'text-xs text-rose-400 mt-1.5'; } });  loadEpgUrlBtn.addEventListener('click', async () => { const rawUrl = epgUrlInput.value.trim(); if (!rawUrl) return;  const finalUrl = optimizeGitHubUrl(rawUrl); const wasConverted = finalUrl !== rawUrl;  epgStatus.textContent = wasConverted ? 'URL de GitHub detectada, intentando vía jsDelivr...' : 'Descargando EPG desde URL...'; epgStatus.className = 'text-xs text-sky-400 mt-1.5';  const attempts = [ { label: wasConverted ? 'jsDelivr' : 'directo', target: finalUrl }, { label: 'allorigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` },
+        { label: 'corsproxy', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` }, { label: 'codetabs', target: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(rawUrl)}` }
       ];
 
       for (const attempt of attempts) {
         try {
-          epgStatus.textContent = `Descargando (${attempt.label})...`;
-          const response = await fetch(attempt.target, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          epgStatus.textContent = `Descargando (${attempt.label})...`; const response = await fetch(attempt.target, { cache: 'no-store' }); if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
           const buffer = await response.arrayBuffer();
           epgStatus.textContent = `Procesando datos (${attempt.label})...`;
@@ -871,7 +722,7 @@
             name: c.name
           }));
 
-          aiStatus.textContent = `✨ Agrupando categorías (${Math.min(i + batch.length, channels.length)} / ${channels.length})...`;
+          aiStatus.textContent = `✨ Agrupando categorías (${Math.min(i + batch.length, channels.length)} /${channels.length})...`;
 
           const prompt = `Clasifica cada canal IPTV según su nombre en una de estas categorías exactas: ${JSON.stringify(allowedCategories)}.
 Si ninguno encaja claramente, usa "Variedades".
@@ -938,149 +789,8 @@ ${JSON.stringify(batch)}`;
             name: c.name
           }));
 
-          aiStatus.textContent = `🤖 Asignando EPG (${Math.min(i + batch.length, candidates.length)} / ${candidates.length})...`;
+          aiStatus.textContent = `🤖 Asignando EPG (${Math.min(i + batch.length, candidates.length)} /${candidates.length})...`;
 
           const prompt = `Asigna a cada canal de la lista el "tvg_id" más adecuado del catálogo EPG proporcionado, basándote en el nombre del canal.
 Reglas:
-- Usa SOLO un "id" exacto del catálogo EPG.
-- Ignora prefijos de calidad o país como FHD, HD, SD, 4K, LATAM, ES, MX si no forman parte del ID.
-- Si no hay una coincidencia clara y segura, devuelve "".
-- Responde ÚNICAMENTE con un array JSON de objetos con la forma [{"id": numero_canal, "tvg_id": "id_del_catalogo_o_vacio"}].
-
-Canales a asignar:
-${JSON.stringify(batch)}
-
-Catálogo EPG disponible:
-${JSON.stringify(epgCatalog)}`;
-
-          const results = await callGeminiJson(prompt);
-          if (Array.isArray(results)) {
-            results.forEach(item => {
-              const target = channels.find(c => c.id === item.id);
-              const candidateId = item.tvg_id ? String(item.tvg_id).trim() : '';
-              if (target && candidateId && validIds.has(candidateId)) {
-                target.tvgId = candidateId;
-                assignedCount++;
-              }
-            });
-          }
-        }
-
-        filterChannels();
-        aiStatus.textContent = `✅ EPG asignada automáticamente a ${assignedCount} canales.`;
-        aiStatus.className = 'text-xs text-emerald-400 mt-1.5';
-      } catch (err) {
-        console.error(err);
-        aiStatus.textContent = `❌ Error IA (EPG): ${err.message}`;
-        aiStatus.className = 'text-xs text-rose-400 mt-1.5';
-      } finally {
-        isAiBusy = false;
-        updateButtonStates();
-      }
-    });
-
-    // ==========================================
-    // TABLA, EDICIÓN Y EXPORTACIÓN
-    // ==========================================
-    function renderTable(list) {
-      channelCount.textContent = `${list.length} canales mostrados (Total: ${channels.length})`;
-
-      if (list.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500">No se encontraron canales.</td></tr>`;
-        return;
-      }
-
-      const visibleList = list.slice(0, 300);
-
-      tableBody.innerHTML = visibleList.map((ch) => `
-        <tr class="hover:bg-slate-800/40 transition">
-          <td class="p-2.5 text-slate-500 text-xs">${ch.id + 1}</td>
-          <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.name)}"
-              onchange="updateChannel(${ch.id}, 'name', this.value)"
-              class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm" />
-          </td>
-          <td class="p-2.5">
-            ${renderCategorySelect(ch.id, ch.group)}
-          </td>
-          <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
-              autocomplete="off"
-              onfocus="showEpgSuggestions(this, ${ch.id})"
-              oninput="updateChannel(${ch.id}, 'tvgId', this.value); showEpgSuggestions(this, ${ch.id})"
-              onchange="updateChannel(${ch.id}, 'tvgId', this.value)"
-              class="w-full bg-slate-950/60 border border-slate-800 focus:border-sky-500 rounded px-2 py-1 text-sm text-sky-300" />
-          </td>
-          <td class="p-2.5 text-center">
-            <button onclick="deleteChannel(${ch.id})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 rounded bg-rose-950/40">
-              ✕
-            </button>
-          </td>
-        </tr>
-      `).join('');
-    }
-
-    function updateChannel(id, field, value) {
-      const channel = channels.find(c => c.id === id);
-      if (channel) channel[field] = value.trim();
-    }
-
-    function deleteChannel(id) {
-      channels = channels.filter(c => c.id !== id);
-      filterChannels();
-    }
-
-    searchInput.addEventListener('input', filterChannels);
-
-    function filterChannels() {
-      hideEpgSuggestions();
-      const q = searchInput.value.toLowerCase();
-      const filtered = channels.filter(c =>
-        c.name.toLowerCase().includes(q) ||
-        c.group.toLowerCase().includes(q) ||
-        c.tvgId.toLowerCase().includes(q)
-      );
-      renderTable(filtered);
-    }
-
-    exportBtn.addEventListener('click', () => {
-      const usedSources = (window.epgCatalog && typeof window.epgCatalog.getUsedSourcesForIds === 'function')
-        ? window.epgCatalog.getUsedSourcesForIds(channels.map(c => c.tvgId))
-        : [];
-
-      let m3uOutput = usedSources.length > 0
-        ? `#EXTM3U url-tvg="${usedSources.join(',')}"\n`
-        : '#EXTM3U\n';
-
-      channels.forEach(ch => {
-        m3uOutput += `#EXTINF:-1 tvg-id="${ch.tvgId}" tvg-logo="${ch.tvgLogo}" group-title="${ch.group}",${ch.name}\n${ch.url}\n`;
-      });
-
-      const blob = new Blob([m3uOutput], { type: 'audio/x-mpegurl' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'lista_editada.m3u';
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    function escapeHtml(text) {
-      return String(text || '').replace(/"/g, '&quot;');
-    }
-
-    function escapeHtmlText(text) {
-      return String(text || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    }
-
-    function escapeJs(text) {
-      return String(text || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'");
-    }
-  </script>
-</body>
-</html>
+- Usa SOLO un "id
