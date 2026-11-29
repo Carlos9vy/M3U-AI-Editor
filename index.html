@@ -14,7 +14,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold text-emerald-400">M3U AI Studio</h1>
-        <p class="text-xs text-slate-400">Editor IPTV + EPG + Gemini IA</p>
+        <p class="text-xs text-slate-400">Editor IPTV + EPG + Logos + Gemini IA</p>
       </div>
 
       <!-- CONTROLES PRINCIPALES -->
@@ -33,9 +33,9 @@
 
   <!-- ZONA DE HERRAMIENTAS (EPG & IA) -->
   <section class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <!-- Panel EPG -->
+    <!-- Panel EPG y Logos -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ / IDs .TXT)</h2>
+      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG y Logos (.XML / .GZ / .TXT)</h2>
       <div class="flex flex-wrap gap-2">
         <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz) o GitHub..." class="w-full sm:flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
         <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
@@ -49,14 +49,19 @@
           <span>📋 IDs .TXT</span>
           <input type="file" id="idTxtFileInput" accept=".txt,text/plain,*/*" class="hidden" />
         </label>
+        <label class="cursor-pointer bg-amber-900/70 hover:bg-amber-800 text-amber-200 text-xs px-3 py-2 rounded-lg border border-amber-700 whitespace-nowrap flex items-center">
+          <span>🖼️ Logos .TXT</span>
+          <input type="file" id="logoTxtFileInput" accept=".txt,text/plain,*/*" class="hidden" />
+        </label>
       </div>
       <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
       <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Cargando catálogo predeterminado lista_todos_los_ids.txt...</p>
+      <p id="logoCatalogStatus" class="text-xs text-amber-300/90 mt-1">Cargando logos predeterminados urls_estandarizadas.txt...</p>
     </div>
 
-    <!-- Panel IA Gemini -->
+    <!-- Panel IA Gemini y Automatización -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Catálogo TXT &amp; Gemini IA</h2>
+      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización Masiva (TXT &amp; Gemini IA)</h2>
 
       <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
         <input type="password" id="geminiApiKeyInput" placeholder="Pega tu Gemini API Key..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-purple-500" />
@@ -73,16 +78,26 @@
         <button id="txtBulkEpgBtn" disabled class="bg-teal-600 hover:bg-teal-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           ⚡ Auto-Asignar EPG (TXT)
         </button>
+        <button id="bulkLogoBtn" disabled class="bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          🖼️ Auto-Logos (TXT)
+        </button>
         <button id="aiEpgBtn" disabled class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           🤖 Auto-Asignar EPG (IA)
         </button>
-        <label class="flex items-center gap-1.5 text-xs text-slate-300 ml-auto cursor-pointer">
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 mt-2">
+        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
           <input type="checkbox" id="overwriteEpgCheckbox" class="rounded bg-slate-950 border-slate-700" />
           <span>Sobrescribir EPG existentes</span>
         </label>
+        <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" id="overwriteLogoCheckbox" class="rounded bg-slate-950 border-slate-700" />
+          <span>Sobrescribir logos existentes</span>
+        </label>
       </div>
 
-      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Usa "⚡ Auto-Asignar EPG (TXT)" al instante o guarda tu API Key para usar Gemini IA.</p>
+      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Usa Auto-Asignar EPG (TXT) o Auto-Logos (TXT) al instante, o guarda tu API Key para usar Gemini IA.</p>
     </div>
   </section>
 
@@ -125,11 +140,15 @@
     // ESTADO GLOBAL DE LA APP
     let channels = [];
     let epgChannels = [];
+    let logoEntries = []; // { key, normKey, url }
     let isAiBusy = false;
     let currentEpgInput = null;
     let currentChannelId = null;
+
     const DEFAULT_IDS_TXT_URL = './lista_todos_los_ids.txt';
+    const DEFAULT_LOGOS_TXT_URL = './urls_estandarizadas.txt';
     const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
+    const LOGOS_STORAGE_KEY = 'm3u_logos_catalog_raw_v1';
 
     const BASE_CATEGORIES = [
       'Cine y Series',
@@ -154,15 +173,19 @@
     const loadEpgUrlBtn = document.getElementById('loadEpgUrlBtn');
     const epgFileInput = document.getElementById('epgFileInput');
     const idTxtFileInput = document.getElementById('idTxtFileInput');
+    const logoTxtFileInput = document.getElementById('logoTxtFileInput');
     const epgStatus = document.getElementById('epgStatus');
     const txtCatalogStatus = document.getElementById('txtCatalogStatus');
+    const logoCatalogStatus = document.getElementById('logoCatalogStatus');
 
     const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
     const geminiModelSelect = document.getElementById('geminiModelSelect');
     const aiGroupBtn = document.getElementById('aiGroupBtn');
     const txtBulkEpgBtn = document.getElementById('txtBulkEpgBtn');
+    const bulkLogoBtn = document.getElementById('bulkLogoBtn');
     const aiEpgBtn = document.getElementById('aiEpgBtn');
     const overwriteEpgCheckbox = document.getElementById('overwriteEpgCheckbox');
+    const overwriteLogoCheckbox = document.getElementById('overwriteLogoCheckbox');
     const aiStatus = document.getElementById('aiStatus');
 
     // Cargar API Key y modelo guardados en localStorage
@@ -177,6 +200,166 @@
 
     geminiModelSelect.addEventListener('change', () => {
       localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
+    });
+
+    // ==========================================
+    // NORMALIZACIÓN Y CATÁLOGO DE LOGOS (.TXT)
+    // ==========================================
+    function normalizeLogoText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\b(fhd|uhd|4k|hd|sd|latam|mexico|mx|colombia|co|ecuador|ec|peru|pe|chile|cl|argentina|ar|venezuela|ve|espana|es|uruguay|uy|bolivia|bo|guatemala|gt|costa rica|cr|paraguay|py|panama|pa|us)\b/gi, ' ')
+        .replace(/[^a-z0-9+]/g, '');
+    }
+
+    function parseLogosTxt(rawText) {
+      const lines = String(rawText || '').split(/\r?\n/);
+      const parsed = [];
+      const seenUrls = new Map();
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+
+        const eqIndex = line.indexOf('=');
+        if (eqIndex === -1) continue;
+
+        const key = line.slice(0, eqIndex).trim();
+        const url = line.slice(eqIndex + 1).trim();
+        if (!key || !/^https?:\/\//i.test(url)) continue;
+
+        const normKey = normalizeLogoText(key);
+        if (!seenUrls.has(key.toLowerCase())) {
+          seenUrls.set(key.toLowerCase(), url);
+          parsed.push({
+            key,
+            lowerKey: key.toLowerCase(),
+            normKey,
+            url
+          });
+        }
+      }
+
+      return parsed;
+    }
+
+    function applyLogoCatalog(rawText, save = true, labelPrefix = 'Logos TXT') {
+      const parsed = parseLogosTxt(rawText);
+      if (parsed.length === 0) {
+        logoCatalogStatus.textContent = `${labelPrefix}: no se encontraron URLs válidas.`;
+        return false;
+      }
+
+      logoEntries = parsed;
+
+      if (save) {
+        try {
+          localStorage.setItem(LOGOS_STORAGE_KEY, rawText);
+        } catch (_) {}
+      }
+
+      logoCatalogStatus.textContent = `✅ ${labelPrefix}: ${logoEntries.length} logos cargados.`;
+      logoCatalogStatus.className = 'text-xs text-emerald-400 mt-1';
+      updateButtonStates();
+      return true;
+    }
+
+    logoTxtFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      logoCatalogStatus.textContent = 'Leyendo archivo de logos TXT...';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        applyLogoCatalog(ev.target.result || '', true, `Logos (${file.name})`);
+      };
+      reader.onerror = () => {
+        logoCatalogStatus.textContent = '❌ Error al leer el archivo de logos TXT';
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    async function loadDefaultLogoCatalog() {
+      try {
+        const res = await fetch(DEFAULT_LOGOS_TXT_URL, { cache: 'no-store' });
+        if (res.ok) {
+          const text = await res.text();
+          if (applyLogoCatalog(text, false, 'Predeterminado (urls_estandarizadas.txt)')) {
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('No se pudo cargar urls_estandarizadas.txt por fetch:', err);
+      }
+
+      const savedLogos = localStorage.getItem(LOGOS_STORAGE_KEY);
+      if (savedLogos) {
+        applyLogoCatalog(savedLogos, false, 'Logos TXT guardados');
+      } else {
+        logoCatalogStatus.textContent = 'Logos TXT: sube urls_estandarizadas.txt al repo o usa "🖼️ Logos .TXT".';
+        logoCatalogStatus.className = 'text-xs text-amber-300/90 mt-1';
+      }
+      updateButtonStates();
+    }
+
+    loadDefaultLogoCatalog();
+
+    function findLogoForChannel(ch) {
+      if (!logoEntries.length) return '';
+
+      const rawId = String(ch.tvgId || '').trim().toLowerCase();
+      if (rawId) {
+        const exactId = logoEntries.find(e => e.lowerKey === rawId);
+        if (exactId) return exactId.url;
+      }
+
+      const normId = normalizeLogoText(ch.tvgId);
+      if (normId) {
+        const matchNormId = logoEntries.find(e => e.normKey === normId);
+        if (matchNormId) return matchNormId.url;
+      }
+
+      const normName = normalizeLogoText(ch.name);
+      if (normName) {
+        const exactNormName = logoEntries.find(e => e.normKey === normName);
+        if (exactNormName) return exactNormName.url;
+
+        const includesMatch = logoEntries.find(e =>
+          (e.normKey.length >= 4 && normName.includes(e.normKey)) ||
+          (normName.length >= 4 && e.normKey.includes(normName))
+        );
+        if (includesMatch) return includesMatch.url;
+      }
+
+      return '';
+    }
+
+    bulkLogoBtn.addEventListener('click', () => {
+      if (channels.length === 0 || logoEntries.length === 0) return;
+
+      const overwrite = overwriteLogoCheckbox.checked;
+      let assignedCount = 0;
+      let skippedCount = 0;
+
+      for (const ch of channels) {
+        if (!overwrite && ch.tvgLogo) {
+          skippedCount++;
+          continue;
+        }
+
+        const matchedUrl = findLogoForChannel(ch);
+        if (matchedUrl) {
+          ch.tvgLogo = matchedUrl;
+          assignedCount++;
+        }
+      }
+
+      filterChannels();
+      const extraNote = !overwrite && skippedCount > 0 ? ` (${skippedCount} ya tenían logo)` : '';
+      aiStatus.textContent = `🖼️ Auto-Logos (TXT): ${assignedCount} logos asignados${extraNote}.`;
+      aiStatus.className = 'text-xs text-amber-300 mt-1.5';
     });
 
     // ==========================================
@@ -616,9 +799,11 @@
 
     function updateButtonStates() {
       const hasTxt = Boolean(window.epgCatalog && Array.isArray(window.epgCatalog.entries) && window.epgCatalog.entries.length > 0);
+      const hasLogos = logoEntries.length > 0;
       exportBtn.disabled = channels.length === 0 || isAiBusy;
       aiGroupBtn.disabled = channels.length === 0 || isAiBusy;
       txtBulkEpgBtn.disabled = !(channels.length > 0 && hasTxt) || isAiBusy;
+      bulkLogoBtn.disabled = !(channels.length > 0 && hasLogos) || isAiBusy;
       aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0) || isAiBusy;
     }
 
