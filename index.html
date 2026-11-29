@@ -51,7 +51,7 @@
         </label>
       </div>
       <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
-      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar.</p>
+      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Cargando catálogo predeterminado lista_todos_los_ids.txt...</p>
     </div>
 
     <!-- Panel IA Gemini -->
@@ -125,6 +125,7 @@
     let isAiBusy = false;
     let currentEpgInput = null;
     let currentChannelId = null;
+    const DEFAULT_IDS_TXT_URL = './lista_todos_los_ids.txt';
     const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
 
     const m3uInput = document.getElementById('m3uInput');
@@ -165,12 +166,12 @@
     // ==========================================
     // CATÁLOGO DE IDS EN TXT (lista_todos_los_ids.txt)
     // ==========================================
-    function applyTxtCatalog(rawText, save = true) {
-      if (!window.epgCatalog || !rawText) return;
+    function applyTxtCatalog(rawText, save = true, labelPrefix = 'Catálogo TXT') {
+      if (!window.epgCatalog || !rawText) return false;
       const info = window.epgCatalog.loadFromText(rawText);
       if (!info.totalIds) {
-        txtCatalogStatus.textContent = 'Catálogo TXT: no se encontraron IDs válidos.';
-        return;
+        txtCatalogStatus.textContent = `${labelPrefix}: no se encontraron IDs válidos.`;
+        return false;
       }
 
       if (save) {
@@ -187,9 +188,10 @@
         }
       }
 
-      txtCatalogStatus.textContent = `✅ Catálogo TXT: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
+      txtCatalogStatus.textContent = `✅ ${labelPrefix}: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
       txtCatalogStatus.className = 'text-xs text-emerald-400 mt-1';
       updateButtonStates();
+      return true;
     }
 
     idTxtFileInput.addEventListener('change', (e) => {
@@ -199,7 +201,7 @@
       txtCatalogStatus.textContent = 'Leyendo archivo TXT...';
       const reader = new FileReader();
       reader.onload = (ev) => {
-        applyTxtCatalog(ev.target.result || '', true);
+        applyTxtCatalog(ev.target.result || '', true, `TXT (${file.name})`);
       };
       reader.onerror = () => {
         txtCatalogStatus.textContent = '❌ Error al leer el archivo TXT';
@@ -207,10 +209,29 @@
       reader.readAsText(file, 'utf-8');
     });
 
-    const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
-    if (savedTxt) {
-      applyTxtCatalog(savedTxt, false);
+    async function loadDefaultTxtCatalog() {
+      try {
+        const res = await fetch(DEFAULT_IDS_TXT_URL, { cache: 'no-store' });
+        if (res.ok) {
+          const text = await res.text();
+          if (applyTxtCatalog(text, false, 'Predeterminado (lista_todos_los_ids.txt)')) {
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('No se pudo cargar lista_todos_los_ids.txt por fetch:', err);
+      }
+
+      const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
+      if (savedTxt) {
+        applyTxtCatalog(savedTxt, false, 'Catálogo TXT guardado');
+      } else {
+        txtCatalogStatus.textContent = 'Catálogo TXT: sube lista_todos_los_ids.txt al repo o usa "📋 IDs .TXT".';
+        txtCatalogStatus.className = 'text-xs text-teal-400/90 mt-1';
+      }
     }
+
+    loadDefaultTxtCatalog();
 
     // ==========================================
     // BUSCADOR EN TIEMPO REAL DE EPG IDS (ej. "espn")
