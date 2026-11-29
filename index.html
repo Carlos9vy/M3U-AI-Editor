@@ -37,7 +37,7 @@
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
       <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ)</h2>
       <div class="flex gap-2">
-        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz)..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
+        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz) o GitHub..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
         <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
           🌐 Cargar
         </button>
@@ -46,7 +46,7 @@
           <input type="file" id="epgFileInput" accept=".xml,.gz,*/*" class="hidden" />
         </label>
       </div>
-      <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún.</p>
+      <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
     </div>
 
     <!-- Panel IA Gemini (Paso 5) -->
@@ -173,6 +173,19 @@
     // ==========================================
     // SECCIÓN EPG (XMLTV / .XML / .GZ)
     // ==========================================
+    function optimizeGitHubUrl(rawUrl) {
+      // Convierte: https://github.com/user/repo/raw/refs/heads/main/file.xml.gz
+      // o https://github.com/user/repo/raw/main/file.xml.gz
+      // o https://github.com/user/repo/blob/main/file.xml.gz
+      // a https://cdn.jsdelivr.net/gh/user/repo@main/file.xml.gz
+      const match = rawUrl.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:raw|blob)\/(?:refs\/heads\/)?([^\/]+)\/(.+)$/i);
+      if (match) {
+        const [, user, repo, branch, path] = match;
+        return `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`;
+      }
+      return rawUrl;
+    }
+
     async function decompressIfGzip(arrayBuffer) {
       const bytes = new Uint8Array(arrayBuffer);
       const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -218,16 +231,22 @@
     });
 
     loadEpgUrlBtn.addEventListener('click', async () => {
-      const url = epgUrlInput.value.trim();
-      if (!url) return;
+      const rawUrl = epgUrlInput.value.trim();
+      if (!rawUrl) return;
 
-      epgStatus.textContent = 'Descargando EPG desde URL...';
+      const finalUrl = optimizeGitHubUrl(rawUrl);
+      const wasConverted = finalUrl !== rawUrl;
+
+      epgStatus.textContent = wasConverted
+        ? 'URL de GitHub detectada, intentando vía jsDelivr...'
+        : 'Descargando EPG desde URL...';
       epgStatus.className = 'text-xs text-sky-400 mt-1.5';
 
       const attempts = [
-        { label: 'directo', target: url },
-        { label: 'proxy allorigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
-        { label: 'proxy corsproxy', target: `https://corsproxy.io/?${encodeURIComponent(url)}` }
+        { label: wasConverted ? 'jsDelivr' : 'directo', target: finalUrl },
+        { label: 'allorigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` },
+        { label: 'corsproxy', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` },
+        { label: 'codetabs', target: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(rawUrl)}` }
       ];
 
       for (const attempt of attempts) {
@@ -251,8 +270,8 @@
         }
       }
 
-      epgStatus.textContent = '❌ No se pudo descargar desde URL (CORS o enlace inválido). Prueba con "📄 XML/GZ".';
-      epgStatus.className = 'text-xs text-rose-400 mt-1.5';
+      epgStatus.textContent = '⚠️ El servidor bloquea descarga directa desde navegador (CORS). Descarga el archivo y usa "📄 XML/GZ".';
+      epgStatus.className = 'text-xs text-amber-400 mt-1.5';
     });
 
     function parseEPG(xmlString) {
