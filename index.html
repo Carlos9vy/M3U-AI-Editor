@@ -32,20 +32,23 @@
 
   <!-- ZONA DE HERRAMIENTAS (EPG & IA) -->
   <section class="max-w-7xl mx-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-    <!-- Panel EPG (Lo activaremos en el Paso 3) -->
+    <!-- Panel EPG -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
       <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV)</h2>
       <div class="flex gap-2">
-        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml) o carga archivo..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
+        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml)..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
+        <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
+          🌐 Cargar
+        </button>
         <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap flex items-center">
           <span>📄 XML</span>
           <input type="file" id="epgFileInput" accept=".xml" class="hidden" />
         </label>
       </div>
-      <p id="epgStatus" class="text-xs text-slate-500 mt-1.5">Sin EPG cargada aún.</p>
+      <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún.</p>
     </div>
 
-    <!-- Panel IA Gemini (Lo activaremos en el Paso 4) -->
+    <!-- Panel IA Gemini (Paso 5) -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
       <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Gemini IA</h2>
       <div class="flex flex-wrap gap-2">
@@ -62,7 +65,7 @@
 
   <!-- BUSCADOR Y CONTADOR -->
   <section class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-3">
-    <input type="text" id="searchInput" placeholder="🔍 Filtrar por nombre o categoría..." class="w-full md:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+    <input type="text" id="searchInput" placeholder="🔍 Filtrar por nombre, categoría o EPG ID..." class="w-full md:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
     <span id="channelCount" class="text-xs text-slate-400">0 canales cargados</span>
   </section>
 
@@ -75,7 +78,7 @@
             <th class="p-3 w-12">#</th>
             <th class="p-3 min-w-[200px]">Nombre del Canal</th>
             <th class="p-3 min-w-[180px]">Categoría (group-title)</th>
-            <th class="p-3 min-w-[200px]">EPG ID (tvg-id)</th>
+            <th class="p-3 min-w-[220px]">EPG ID (tvg-id)</th>
             <th class="p-3 w-16 text-center">Acción</th>
           </tr>
         </thead>
@@ -90,9 +93,13 @@
     </div>
   </main>
 
+  <!-- LISTA DESPLEGABLE DE IDS EPG -->
+  <datalist id="epgIdList"></datalist>
+
   <script>
     // ESTADO GLOBAL DE LA APP
     let channels = [];
+    let epgChannels = []; // [{ id: 'HBO.la', name: 'HBO' }]
 
     const m3uInput = document.getElementById('m3uInput');
     const exportBtn = document.getElementById('exportBtn');
@@ -100,7 +107,15 @@
     const channelCount = document.getElementById('channelCount');
     const tableBody = document.getElementById('channelTableBody');
 
-    // 1. LEER ARCHIVO M3U
+    const epgUrlInput = document.getElementById('epgUrlInput');
+    const loadEpgUrlBtn = document.getElementById('loadEpgUrlBtn');
+    const epgFileInput = document.getElementById('epgFileInput');
+    const epgStatus = document.getElementById('epgStatus');
+    const epgIdList = document.getElementById('epgIdList');
+
+    // ==========================================
+    // SECCIÓN M3U
+    // ==========================================
     m3uInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -112,7 +127,6 @@
       reader.readAsText(file);
     });
 
-    // 2. PARSEAR CONTENIDO M3U A OBJETOS JS
     function parseM3U(content) {
       const lines = content.split(/\r?\n/);
       channels = [];
@@ -145,36 +159,118 @@
 
       exportBtn.disabled = channels.length === 0;
       document.getElementById('aiGroupBtn').disabled = channels.length === 0;
+      updateAiEpgButtonState();
       renderTable(channels);
     }
 
-    // 3. DIBUJAR TABLA EN PANTALLA
+    // ==========================================
+    // SECCIÓN EPG (XMLTV)
+    // ==========================================
+    epgFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      epgStatus.textContent = 'Leyendo archivo XML...';
+      epgStatus.className = 'text-xs text-sky-400 mt-1.5';
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        parseEPG(event.target.result);
+      };
+      reader.readAsText(file);
+    });
+
+    loadEpgUrlBtn.addEventListener('click', async () => {
+      const url = epgUrlInput.value.trim();
+      if (!url) return;
+
+      epgStatus.textContent = 'Descargando EPG desde URL...';
+      epgStatus.className = 'text-xs text-sky-400 mt-1.5';
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const xmlText = await response.text();
+        parseEPG(xmlText);
+      } catch (err) {
+        epgStatus.textContent = 'No se pudo cargar por URL (posible bloqueo CORS). Usa el botón "📄 XML".';
+        epgStatus.className = 'text-xs text-amber-400 mt-1.5';
+      }
+    });
+
+    function parseEPG(xmlString) {
+      try {
+        const parser = new DOMParser();
+        const xmlDoc = parser.parseFromString(xmlString, 'text/xml');
+        const channelNodes = xmlDoc.getElementsByTagName('channel');
+
+        const parsed = [];
+        for (let i = 0; i < channelNodes.length; i++) {
+          const node = channelNodes[i];
+          const id = node.getAttribute('id');
+          if (!id) continue;
+
+          const displayNameNode = node.getElementsByTagName('display-name')[0];
+          const displayName = displayNameNode ? displayNameNode.textContent.trim() : '';
+
+          parsed.push({ id: id.trim(), name: displayName });
+        }
+
+        epgChannels = parsed;
+        populateEpgDatalist(epgChannels);
+
+        epgStatus.textContent = `✅ EPG cargada: ${epgChannels.length} IDs disponibles.`;
+        epgStatus.className = 'text-xs text-emerald-400 mt-1.5';
+        updateAiEpgButtonState();
+      } catch (e) {
+        epgStatus.textContent = '❌ Error al leer el formato XML.';
+        epgStatus.className = 'text-xs text-rose-400 mt-1.5';
+      }
+    }
+
+    function populateEpgDatalist(list) {
+      // Límite de 2500 opciones en datalist para mantener fluidez en móvil
+      const optionsHtml = list.slice(0, 2500).map(ch => {
+        const label = ch.name ? `${ch.id} — ${ch.name}` : ch.id;
+        return `<option value="${escapeHtml(ch.id)}" label="${escapeHtml(label)}"></option>`;
+      }).join('');
+
+      epgIdList.innerHTML = optionsHtml;
+    }
+
+    function updateAiEpgButtonState() {
+      const aiEpgBtn = document.getElementById('aiEpgBtn');
+      aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0);
+    }
+
+    // ==========================================
+    // TABLA, EDICIÓN Y EXPORTACIÓN
+    // ==========================================
     function renderTable(list) {
       channelCount.textContent = `${list.length} canales mostrados (Total: ${channels.length})`;
-      
+
       if (list.length === 0) {
         tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500">No se encontraron canales.</td></tr>`;
         return;
       }
 
-      // Limitamos el renderizado inicial a 300 filas para evitar lag en móvil si la lista es gigante
       const visibleList = list.slice(0, 300);
 
-      tableBody.innerHTML = visibleList.map((ch, idx) => `
+      tableBody.innerHTML = visibleList.map((ch) => `
         <tr class="hover:bg-slate-800/40 transition">
           <td class="p-2.5 text-slate-500 text-xs">${ch.id + 1}</td>
           <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.name)}" 
+            <input type="text" value="${escapeHtml(ch.name)}"
               onchange="updateChannel(${ch.id}, 'name', this.value)"
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm" />
           </td>
           <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.group)}" 
+            <input type="text" value="${escapeHtml(ch.group)}"
               onchange="updateChannel(${ch.id}, 'group', this.value)"
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm text-amber-300" />
           </td>
           <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.tvgId)}" placeholder="Sin EPG ID"
+            <input type="text" list="epgIdList" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
               onchange="updateChannel(${ch.id}, 'tvgId', this.value)"
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-sky-500 rounded px-2 py-1 text-sm text-sky-300" />
           </td>
@@ -187,7 +283,6 @@
       `).join('');
     }
 
-    // 4. ACTUALIZAR Y ELIMINAR CANALES
     function updateChannel(id, field, value) {
       const channel = channels.find(c => c.id === id);
       if (channel) channel[field] = value.trim();
@@ -198,20 +293,18 @@
       filterChannels();
     }
 
-    // 5. BUSCADOR EN TIEMPO REAL
     searchInput.addEventListener('input', filterChannels);
 
     function filterChannels() {
       const q = searchInput.value.toLowerCase();
-      const filtered = channels.filter(c => 
-        c.name.toLowerCase().includes(q) || 
+      const filtered = channels.filter(c =>
+        c.name.toLowerCase().includes(q) ||
         c.group.toLowerCase().includes(q) ||
         c.tvgId.toLowerCase().includes(q)
       );
       renderTable(filtered);
     }
 
-    // 6. EXPORTAR NUEVO ARCHIVO M3U
     exportBtn.addEventListener('click', () => {
       let m3uOutput = '#EXTM3U\n';
       channels.forEach(ch => {
@@ -228,7 +321,7 @@
     });
 
     function escapeHtml(text) {
-      return text.replace(/"/g, '&quot;');
+      return String(text || '').replace(/"/g, '&quot;');
     }
   </script>
 </body>
