@@ -134,9 +134,9 @@
   <!-- MENÚ DESPLEGABLE DE COINCIDENCIAS EPG -->
   <div id="epgSearchMenu" class="hidden fixed z-50 bg-slate-900 border border-sky-500 rounded-lg shadow-2xl max-h-60 overflow-y-auto divide-y divide-slate-800"></div>
 
-  <!-- MODAL PARA EDITAR LOGO DEL CANAL (URL O ARCHIVO DEL DISPOSITIVO) -->
+  <!-- MODAL PARA EDITAR LOGO DEL CANAL (BUSCADOR TXT + URL + ARCHIVO) -->
   <div id="logoEditorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="text-base font-bold text-amber-300">Logo del Canal</h3>
@@ -156,14 +156,24 @@
         </div>
       </div>
 
+      <!-- BUSCADOR EN urls_estandarizadas.txt -->
       <div class="space-y-2">
-        <label class="block text-xs font-medium text-slate-300">1. Pegar URL del logo</label>
+        <label class="block text-xs font-medium text-amber-300">Buscar en urls_estandarizadas.txt</label>
+        <input type="text" id="logoModalSearchInput" oninput="renderLogoSearchResults()" placeholder="Escribe palabras clave (ej. espn, hbo, fox)..."
+          class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-sm text-slate-100" />
+        <div id="logoModalSearchResults" class="bg-slate-950 border border-slate-800 rounded-xl max-h-44 overflow-y-auto divide-y divide-slate-800/80">
+          <p class="p-3 text-xs text-slate-500 text-center">Escribe una palabra para buscar logos.</p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium text-slate-300">O pegar URL del logo</label>
         <input type="text" id="logoModalUrlInput" oninput="syncLogoModalPreview()" placeholder="https://ejemplo.com/logo.png"
           class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-sm text-amber-200" />
       </div>
 
       <div class="space-y-2">
-        <label class="block text-xs font-medium text-slate-300">2. O subir imagen desde tu teléfono o PC</label>
+        <label class="block text-xs font-medium text-slate-300">O subir imagen desde tu teléfono o PC</label>
         <label class="cursor-pointer w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-3 py-2 text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition">
           <span>📁 Elegir archivo de imagen (PNG, JPG, WEBP...)</span>
           <input type="file" id="logoModalFileInput" accept="image/*" class="hidden" />
@@ -246,6 +256,8 @@
     const logoModalPreviewImg = document.getElementById('logoModalPreviewImg');
     const logoModalPreviewEmpty = document.getElementById('logoModalPreviewEmpty');
     const logoModalCurrentInfo = document.getElementById('logoModalCurrentInfo');
+    const logoModalSearchInput = document.getElementById('logoModalSearchInput');
+    const logoModalSearchResults = document.getElementById('logoModalSearchResults');
     const logoModalUrlInput = document.getElementById('logoModalUrlInput');
     const logoModalFileInput = document.getElementById('logoModalFileInput');
 
@@ -264,7 +276,7 @@
     });
 
     // ==========================================
-    // MODAL DE LOGO POR CANAL (URL O ARCHIVO)
+    // MODAL DE LOGO POR CANAL (BUSCADOR + URL + ARCHIVO)
     // ==========================================
     function openLogoModal(channelId) {
       const ch = channels.find(c => c.id === channelId);
@@ -274,13 +286,88 @@
       logoModalChannelName.textContent = `#${ch.id + 1} — ${ch.name}`;
       logoModalUrlInput.value = ch.tvgLogo || '';
       logoModalFileInput.value = '';
+
+      const seedQuery = ch.tvgId || ch.name || '';
+      logoModalSearchInput.value = seedQuery;
+
       syncLogoModalPreview();
+      renderLogoSearchResults();
       logoEditorModal.classList.remove('hidden');
     }
 
     function closeLogoModal() {
       logoEditorModal.classList.add('hidden');
       editingLogoChannelId = null;
+    }
+
+    function searchLogosByKeywords(rawQuery) {
+      const clean = String(rawQuery || '').trim().toLowerCase();
+      if (!clean || !logoEntries.length) return [];
+
+      const tokens = clean.split(/[\s._-]+/).filter(Boolean);
+      if (!tokens.length) return [];
+
+      const scored = [];
+      for (const entry of logoEntries) {
+        const hay = `${entry.lowerKey} ${entry.url.toLowerCase()}`;
+        let score = 0;
+
+        if (hay.includes(clean)) {
+          score += 50;
+        }
+
+        let matchedTokens = 0;
+        for (const tok of tokens) {
+          if (hay.includes(tok)) {
+            matchedTokens++;
+            score += 20;
+          }
+        }
+
+        if (matchedTokens > 0) {
+          if (entry.lowerKey.startsWith(tokens[0])) score += 10;
+          scored.push({ entry, score, matchedTokens });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score || a.entry.key.localeCompare(b.entry.key));
+      return scored.slice(0, 35).map(item => item.entry);
+    }
+
+    function renderLogoSearchResults() {
+      const q = logoModalSearchInput.value.trim();
+      if (!logoEntries.length) {
+        logoModalSearchResults.innerHTML = `<p class="p-3 text-xs text-amber-300/80 text-center">No hay logos cargados desde urls_estandarizadas.txt.</p>`;
+        return;
+      }
+
+      if (!q) {
+        logoModalSearchResults.innerHTML = `<p class="p-3 text-xs text-slate-500 text-center">Escribe una palabra para buscar en urls_estandarizadas.txt.</p>`;
+        return;
+      }
+
+      const matches = searchLogosByKeywords(q);
+      if (!matches.length) {
+        logoModalSearchResults.innerHTML = `<p class="p-3 text-xs text-slate-500 text-center">Sin coincidencias para "${escapeHtmlText(q)}".</p>`;
+        return;
+      }
+
+      logoModalSearchResults.innerHTML = matches.map(item => `
+        <button type="button" onclick="selectLogoFromSearch('${escapeJs(item.url)}', '${escapeJs(item.key)}')"
+          class="w-full text-left px-3 py-2 hover:bg-amber-900/30 active:bg-amber-900/50 flex items-center gap-3 transition">
+          <div class="w-8 h-8 rounded bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+            <img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.key)}" class="w-full h-full object-contain" onerror="this.style.display='none';" />
+          </div>
+          <span class="text-xs font-semibold text-amber-200 truncate flex-1">${escapeHtmlText(item.key)}</span>
+          <span class="text-[10px] text-emerald-400 shrink-0">Usar</span>
+        </button>
+      `).join('');
+    }
+
+    function selectLogoFromSearch(url, keyLabel) {
+      logoModalUrlInput.value = url;
+      syncLogoModalPreview();
+      logoModalCurrentInfo.textContent = `Seleccionado: ${keyLabel}`;
     }
 
     function syncLogoModalPreview() {
