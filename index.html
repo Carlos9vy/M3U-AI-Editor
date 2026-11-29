@@ -131,6 +131,18 @@
     const DEFAULT_IDS_TXT_URL = './lista_todos_los_ids.txt';
     const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
 
+    const BASE_CATEGORIES = [
+      'Cine y Series',
+      'Deportes',
+      'Infantil',
+      'Noticias',
+      'Documentales',
+      'Música',
+      'Variedades',
+      '24/7',
+      'Sin Categoría'
+    ];
+
     const m3uInput = document.getElementById('m3uInput');
     const exportBtn = document.getElementById('exportBtn');
     const searchInput = document.getElementById('searchInput');
@@ -166,6 +178,38 @@
     geminiModelSelect.addEventListener('change', () => {
       localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
     });
+
+    // ==========================================
+    // OPCIONES DINÁMICAS DE CATEGORÍA
+    // ==========================================
+    function getCategoryOptions(currentGroup) {
+      const set = new Set(BASE_CATEGORIES);
+      for (const ch of channels) {
+        if (ch.group && ch.group.trim()) {
+          set.add(ch.group.trim());
+        }
+      }
+      if (currentGroup && currentGroup.trim()) {
+        set.add(currentGroup.trim());
+      }
+      return Array.from(set);
+    }
+
+    function renderCategorySelect(channelId, currentGroup) {
+      const options = getCategoryOptions(currentGroup);
+      const selectedVal = (currentGroup || 'Sin Categoría').trim();
+      const optionsHtml = options.map(cat => {
+        const isSelected = cat === selectedVal ? ' selected' : '';
+        return `<option value="${escapeHtml(cat)}"${isSelected} class="bg-slate-900 text-amber-300">${escapeHtmlText(cat)}</option>`;
+      }).join('');
+
+      return `
+        <select onchange="updateChannel(${channelId}, 'group', this.value)"
+          class="w-full bg-slate-950/80 border border-slate-800 focus:border-amber-400 rounded px-2 py-1 text-sm text-amber-300 cursor-pointer">
+          ${optionsHtml}
+        </select>
+      `;
+    }
 
     // ==========================================
     // CATÁLOGO DE IDS EN TXT (lista_todos_los_ids.txt)
@@ -279,7 +323,6 @@
       const cleanTerm = String(term || '').trim();
       if (!cleanTerm) return [];
 
-      // 1) Buscar en epgCatalog (lista_todos_los_ids.txt)
       if (window.epgCatalog && Array.isArray(window.epgCatalog.entries) && window.epgCatalog.entries.length > 0) {
         const lowerTerm = cleanTerm.toLowerCase();
         const directSubstring = window.epgCatalog.entries
@@ -296,7 +339,6 @@
         }));
       }
 
-      // 2) Fallback: buscar en epgChannels (XMLTV)
       if (epgChannels.length > 0) {
         const lowerTerm = cleanTerm.toLowerCase();
         return epgChannels
@@ -774,9 +816,7 @@ ${JSON.stringify(epgCatalog)}`;
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm" />
           </td>
           <td class="p-2.5">
-            <input type="text" value="${escapeHtml(ch.group)}"
-              onchange="updateChannel(${ch.id}, 'group', this.value)"
-              class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm text-amber-300" />
+            ${renderCategorySelect(ch.id, ch.group)}
           </td>
           <td class="p-2.5">
             <input type="text" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
