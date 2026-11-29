@@ -1,38 +1,74 @@
-    loadEpgUrlBtn.addEventListener('click', async () => {
-      const url = epgUrlInput.value.trim();
-      if (!url) return;
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M3U AI Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-      epgStatus.textContent = 'Descargando EPG desde URL...';
-      epgStatus.className = 'text-xs text-sky-400 mt-1.5';
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-slate-900 border-b border-slate-800 p-4 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-bold text-emerald-400">M3U AI Studio</h1>
+        <p class="text-xs text-slate-400">Editor IPTV + EPG + Gemini IA</p>
+      </div>
 
-      // Lista de intentos: 1) Directo, 2) Proxies CORS de respaldo
-      const attempts = [
-        { label: 'directo', target: url },
-        { label: 'proxy allorigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
-        { label: 'proxy corsproxy', target: `https://corsproxy.io/?${encodeURIComponent(url)}` }
-      ];
+      <!-- CONTROLES PRINCIPALES -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-sm px-3 py-2 rounded-lg border border-slate-700 transition">
+          <span>📂 Cargar M3U</span>
+          <input type="file" id="m3uInput" accept=".m3u,.m3u8" class="hidden" />
+        </label>
 
-      for (const attempt of attempts) {
-        try {
-          epgStatus.textContent = `Intentando descargar (${attempt.label})...`;
-          const response = await fetch(attempt.target, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        <button id="exportBtn" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-sm font-semibold px-4 py-2 rounded-lg transition">
+          💾 Exportar M3U
+        </button>
+      </div>
+    </div>
+  </header>
 
-          const xmlText = await response.text();
+  <!-- ZONA DE HERRAMIENTAS (EPG & IA) -->
+  <section class="max-w-7xl mx-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+    <!-- Panel EPG -->
+    <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ)</h2>
+      <div class="flex gap-2">
+        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz)..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
+        <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
+          🌐 Cargar
+        </button>
+        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap flex items-center">
+          <span>📄 XML/GZ</span>
+          <input type="file" id="epgFileInput" accept=".xml,.gz" class="hidden" />
+        </label>
+      </div>
+      <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún.</p>
+    </div>
 
-          // Verificación rápida para evitar que un proxy devuelva una página HTML de error
-          if (!xmlText.includes('<tv') && !xmlText.includes('<channel')) {
-            throw new Error('Respuesta no parece ser un XMLTV válido');
-          }
+    <!-- Panel IA Gemini (Paso 5) -->
+    <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
+      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Gemini IA</h2>
+      <div class="flex flex-wrap gap-2">
+        <button id="aiGroupBtn" disabled class="bg-purple-600/80 hover:bg-purple-600 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          ✨ Agrupar Categorías (IA)
+        </button>
+        <button id="aiEpgBtn" disabled class="bg-indigo-600/80 hover:bg-indigo-600 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          🤖 Auto-Asignar EPG (IA)
+        </button>
+      </div>
+      <p id="aiStatus" class="text-xs text-slate-500 mt-1.5">Carga una lista M3U para habilitar acciones.</p>
+    </div>
+  </section>
 
-          parseEPG(xmlText);
-          return; // Éxito: salimos del bucle
-        } catch (err) {
-          console.warn(`Fallo en ${attempt.label}:`, err);
-        }
-      }
+  <!-- BUSCADOR Y CONTADOR -->
+  <section class="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-3">
+    <input type="text" id="searchInput" placeholder="🔍 Filtrar por nombre, categoría o EPG ID..." class="w-full md:w-80 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+    <span id="channelCount" class="text-xs text-slate-400">0 canales cargados</span>
+  </section>
 
-      // Si todos los intentos fallan
-      epgStatus.textContent = '❌ Ningún método pudo descargar el XML (verifica el enlace o usa "📄 XML").';
-      epgStatus.className = 'text-xs text-rose-400 mt-1.5';
-    });
+  <!-- TABLA DE CANALES -->
+  <main class="max-w-7xl mx-auto px-4 pb-
