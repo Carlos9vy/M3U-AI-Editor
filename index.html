@@ -14,7 +14,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold text-emerald-400">M3U AI Studio</h1>
-        <p class="text-xs text-slate-400">Editor IPTV + EPG + Gemini IA</p>
+        <p class="text-xs text-slate-400">Editor IPTV + EPG + Catálogo TXT + Gemini IA</p>
       </div>
 
       <!-- CONTROLES PRINCIPALES -->
@@ -35,9 +35,9 @@
   <section class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- Panel EPG -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ)</h2>
-      <div class="flex gap-2">
-        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz) o GitHub..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
+      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ / lista_todos_los_ids.txt)</h2>
+      <div class="flex flex-wrap gap-2">
+        <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz) o GitHub..." class="w-full sm:flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
         <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
           🌐 Cargar
         </button>
@@ -45,13 +45,18 @@
           <span>📄 XML/GZ</span>
           <input type="file" id="epgFileInput" accept=".xml,.gz,*/*" class="hidden" />
         </label>
+        <label class="cursor-pointer bg-teal-900/70 hover:bg-teal-800 text-teal-200 text-xs px-3 py-2 rounded-lg border border-teal-700 whitespace-nowrap flex items-center">
+          <span>📋 IDs .TXT</span>
+          <input type="file" id="idTxtFileInput" accept=".txt,text/plain" class="hidden" />
+        </label>
       </div>
       <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
+      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar (puedes subir lista_todos_los_ids.txt).</p>
     </div>
 
     <!-- Panel IA Gemini -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Gemini IA</h2>
+      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización (Catálogo TXT &amp; Gemini IA)</h2>
 
       <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
         <input type="password" id="geminiApiKeyInput" placeholder="Pega tu Gemini API Key..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-purple-500" />
@@ -65,6 +70,9 @@
         <button id="aiGroupBtn" disabled class="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           ✨ Agrupar Categorías (IA)
         </button>
+        <button id="localEpgMatchBtn" disabled class="bg-teal-600 hover:bg-teal-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          ⚡ Auto-EPG (TXT Rápido)
+        </button>
         <button id="aiEpgBtn" disabled class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           🤖 Auto-Asignar EPG (IA)
         </button>
@@ -74,7 +82,7 @@
         </label>
       </div>
 
-      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Guarda tu API Key y carga una lista M3U para usar la IA.</p>
+      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Guarda tu API Key y carga una lista M3U para usar la IA, o usa Auto-EPG (TXT Rápido).</p>
     </div>
   </section>
 
@@ -111,11 +119,16 @@
   <!-- LISTA DESPLEGABLE DE IDS EPG -->
   <datalist id="epgIdList"></datalist>
 
+  <!-- MÓDULOS EXTERNOS DEL CATÁLOGO TXT -->
+  <script src="epg-matcher.js"></script>
+  <script src="epg-ui.js"></script>
+
   <script>
     // ESTADO GLOBAL DE LA APP
     let channels = [];
     let epgChannels = [];
     let isAiBusy = false;
+    const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
 
     const m3uInput = document.getElementById('m3uInput');
     const exportBtn = document.getElementById('exportBtn');
@@ -126,12 +139,15 @@
     const epgUrlInput = document.getElementById('epgUrlInput');
     const loadEpgUrlBtn = document.getElementById('loadEpgUrlBtn');
     const epgFileInput = document.getElementById('epgFileInput');
+    const idTxtFileInput = document.getElementById('idTxtFileInput');
     const epgStatus = document.getElementById('epgStatus');
+    const txtCatalogStatus = document.getElementById('txtCatalogStatus');
     const epgIdList = document.getElementById('epgIdList');
 
     const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
     const geminiModelSelect = document.getElementById('geminiModelSelect');
     const aiGroupBtn = document.getElementById('aiGroupBtn');
+    const localEpgMatchBtn = document.getElementById('localEpgMatchBtn');
     const aiEpgBtn = document.getElementById('aiEpgBtn');
     const overwriteEpgCheckbox = document.getElementById('overwriteEpgCheckbox');
     const aiStatus = document.getElementById('aiStatus');
@@ -148,6 +164,58 @@
 
     geminiModelSelect.addEventListener('change', () => {
       localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
+    });
+
+    // ==========================================
+    // CARGA DE CATÁLOGO TXT (lista_todos_los_ids.txt)
+    // ==========================================
+    function syncTxtCatalogToApp(rawText, save = true) {
+      if (!window.epgCatalog || !rawText) return;
+      const info = window.epgCatalog.loadFromText(rawText);
+      if (!info.totalIds) {
+        txtCatalogStatus.textContent = 'Catálogo TXT: no se encontraron IDs válidos.';
+        return;
+      }
+
+      if (save) {
+        try {
+          localStorage.setItem(TXT_STORAGE_KEY, rawText);
+        } catch (_) {}
+      }
+
+      // Fusionar IDs del TXT con epgChannels para el datalist y la IA
+      const existingIds = new Set(epgChannels.map(e => e.id));
+      for (const entry of window.epgCatalog.entries) {
+        if (!existingIds.has(entry.id)) {
+          epgChannels.push({ id: entry.id, name: entry.sourceLabel });
+          existingIds.add(entry.id);
+        }
+      }
+
+      populateEpgDatalist(epgChannels);
+      txtCatalogStatus.textContent = `✅ Catálogo TXT: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
+      updateButtonStates();
+    }
+
+    idTxtFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        syncTxtCatalogToApp(ev.target.result || '', true);
+      };
+      reader.readAsText(file, 'utf-8');
+      idTxtFileInput.value = '';
+    });
+
+    // Restaurar TXT guardado al iniciar
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
+        if (savedTxt) {
+          syncTxtCatalogToApp(savedTxt, false);
+        }
+      } catch (_) {}
     });
 
     // ==========================================
@@ -326,6 +394,16 @@
         }
 
         epgChannels = parsed;
+        if (window.epgCatalog && window.epgCatalog.entries.length > 0) {
+          const existingIds = new Set(epgChannels.map(e => e.id));
+          for (const entry of window.epgCatalog.entries) {
+            if (!existingIds.has(entry.id)) {
+              epgChannels.push({ id: entry.id, name: entry.sourceLabel });
+              existingIds.add(entry.id);
+            }
+          }
+        }
+
         populateEpgDatalist(epgChannels);
 
         epgStatus.textContent = `✅ EPG cargada: ${epgChannels.length} IDs disponibles.`;
@@ -348,10 +426,35 @@
     }
 
     function updateButtonStates() {
+      const hasTxtCatalog = Boolean(window.epgCatalog && window.epgCatalog.entries.length > 0);
       exportBtn.disabled = channels.length === 0 || isAiBusy;
       aiGroupBtn.disabled = channels.length === 0 || isAiBusy;
+      localEpgMatchBtn.disabled = !(channels.length > 0 && hasTxtCatalog) || isAiBusy;
       aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0) || isAiBusy;
     }
+
+    // ==========================================
+    // AUTO-EPG RÁPIDO DESDE CATÁLOGO TXT
+    // ==========================================
+    localEpgMatchBtn.addEventListener('click', () => {
+      if (!window.epgCatalog || channels.length === 0) return;
+
+      const overwrite = overwriteEpgCheckbox.checked;
+      let assignedCount = 0;
+
+      for (const ch of channels) {
+        if (!overwrite && ch.tvgId) continue;
+        const matches = window.epgCatalog.search(ch.name, 1);
+        if (matches.length > 0 && matches[0].score >= 75) {
+          ch.tvgId = matches[0].id;
+          assignedCount++;
+        }
+      }
+
+      filterChannels();
+      aiStatus.textContent = `⚡ Auto-EPG (TXT): asignados ${assignedCount} IDs automáticamente.`;
+      aiStatus.className = 'text-xs text-teal-300 mt-1.5';
+    });
 
     // ==========================================
     // SECCIÓN GEMINI IA (EN BLOQUE)
@@ -468,7 +571,6 @@ ${JSON.stringify(batch)}`;
       updateButtonStates();
       aiStatus.className = 'text-xs text-indigo-300 mt-1.5';
 
-      // Preparamos catálogo compacto de EPG (limitado a 1500 entradas para no saturar el prompt)
       const epgCatalog = epgChannels.slice(0, 1500).map(e => ({
         id: e.id,
         name: e.name
@@ -589,7 +691,14 @@ ${JSON.stringify(epgCatalog)}`;
     }
 
     exportBtn.addEventListener('click', () => {
-      let m3uOutput = '#EXTM3U\n';
+      const usedSources = window.epgCatalog
+        ? window.epgCatalog.getUsedSourcesForIds(channels.map(c => c.tvgId))
+        : [];
+
+      let m3uOutput = usedSources.length > 0
+        ? `#EXTM3U url-tvg="${usedSources.join(',')}"\n`
+        : '#EXTM3U\n';
+
       channels.forEach(ch => {
         m3uOutput += `#EXTINF:-1 tvg-id="${ch.tvgId}" tvg-logo="${ch.tvgLogo}" group-title="${ch.group}",${ch.name}\n${ch.url}\n`;
       });
