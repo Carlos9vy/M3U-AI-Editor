@@ -14,17 +14,17 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold text-emerald-400">M3U AI Studio</h1>
-        <p class="text-xs text-slate-400">Editor IPTV + EPG + Catálogo TXT + Gemini IA</p>
+        <p class="text-xs text-slate-400">Editor IPTV + EPG + Gemini IA</p>
       </div>
 
       <!-- CONTROLES PRINCIPALES -->
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="triggerM3uBtn" class="bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-sm px-3 py-2 rounded-lg border border-slate-700 transition cursor-pointer">
-          📂 Cargar M3U
-        </button>
-        <input type="file" id="m3uInput" accept=".m3u,.m3u8,.txt,text/*,*/*" class="sr-only" />
+        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-sm px-3 py-2 rounded-lg border border-slate-700 transition">
+          <span>📂 Cargar M3U</span>
+          <input type="file" id="m3uInput" accept=".m3u,.m3u8,*/*" class="hidden" />
+        </label>
 
-        <button type="button" id="exportBtn" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-sm font-semibold px-4 py-2 rounded-lg transition cursor-pointer">
+        <button id="exportBtn" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-sm font-semibold px-4 py-2 rounded-lg transition">
           💾 Exportar M3U
         </button>
       </div>
@@ -35,29 +35,28 @@
   <section class="max-w-7xl mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- Panel EPG -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ / lista_todos_los_ids.txt)</h2>
+      <h2 class="text-sm font-semibold text-sky-400 mb-2">1. Fuente EPG (XMLTV / .XML / .GZ / IDs .TXT)</h2>
       <div class="flex flex-wrap gap-2">
         <input type="text" id="epgUrlInput" placeholder="URL de tu EPG (.xml o .gz) o GitHub..." class="w-full sm:flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-sky-500" />
-        <button type="button" id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition cursor-pointer">
+        <button id="loadEpgUrlBtn" class="bg-sky-600 hover:bg-sky-500 text-xs font-semibold px-3 py-2 rounded-lg whitespace-nowrap transition">
           🌐 Cargar
         </button>
-        <button type="button" id="triggerEpgFileBtn" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap transition cursor-pointer">
-          📄 XML/GZ
-        </button>
-        <input type="file" id="epgFileInput" accept=".xml,.gz,*/*" class="sr-only" />
-
-        <button type="button" id="triggerTxtFileBtn" class="bg-teal-900/80 hover:bg-teal-800 text-teal-200 text-xs px-3 py-2 rounded-lg border border-teal-700 whitespace-nowrap transition cursor-pointer">
-          📋 IDs .TXT
-        </button>
-        <input type="file" id="idTxtFileInput" accept=".txt,text/plain,*/*" class="sr-only" />
+        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap flex items-center">
+          <span>📄 XML/GZ</span>
+          <input type="file" id="epgFileInput" accept=".xml,.gz,*/*" class="hidden" />
+        </label>
+        <label class="cursor-pointer bg-teal-900/80 hover:bg-teal-800 text-teal-200 text-xs px-3 py-2 rounded-lg border border-teal-700 whitespace-nowrap flex items-center">
+          <span>📋 IDs .TXT</span>
+          <input type="file" id="idTxtFileInput" accept=".txt,text/plain,*/*" class="hidden" />
+        </label>
       </div>
       <p id="epgStatus" class="text-xs text-slate-400 mt-1.5">Sin EPG cargada aún. (URLs de GitHub se optimizan vía jsDelivr).</p>
-      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar (sube lista_todos_los_ids.txt).</p>
+      <p id="txtCatalogStatus" class="text-xs text-teal-400/90 mt-1">Catálogo TXT: sin cargar.</p>
     </div>
 
     <!-- Panel IA Gemini -->
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4">
-      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización (Catálogo TXT &amp; Gemini IA)</h2>
+      <h2 class="text-sm font-semibold text-purple-400 mb-2">2. Automatización con Gemini IA</h2>
 
       <div class="flex flex-col sm:flex-row gap-2 mb-2.5">
         <input type="password" id="geminiApiKeyInput" placeholder="Pega tu Gemini API Key..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-purple-500" />
@@ -68,13 +67,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="aiGroupBtn" disabled class="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
+        <button id="aiGroupBtn" disabled class="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           ✨ Agrupar Categorías (IA)
         </button>
-        <button type="button" id="localEpgMatchBtn" disabled class="bg-teal-600 hover:bg-teal-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
-          ⚡ Auto-EPG (TXT Rápido)
-        </button>
-        <button type="button" id="aiEpgBtn" disabled class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer">
+        <button id="aiEpgBtn" disabled class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg transition">
           🤖 Auto-Asignar EPG (IA)
         </button>
         <label class="flex items-center gap-1.5 text-xs text-slate-300 ml-auto cursor-pointer">
@@ -83,7 +79,7 @@
         </label>
       </div>
 
-      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Guarda tu API Key y carga una lista M3U para usar la IA, o usa Auto-EPG (TXT Rápido).</p>
+      <p id="aiStatus" class="text-xs text-slate-400 mt-1.5">Guarda tu API Key y carga una lista M3U para usar la IA.</p>
     </div>
   </section>
 
@@ -94,7 +90,7 @@
   </section>
 
   <!-- TABLA DE CANALES -->
-  <main class="max-w-7xl mx-auto px-4 pb-24">
+  <main class="max-w-7xl mx-auto px-4 pb-12">
     <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-xl">
       <table class="w-full text-left border-collapse text-sm">
         <thead>
@@ -102,14 +98,14 @@
             <th class="p-3 w-12">#</th>
             <th class="p-3 min-w-[200px]">Nombre del Canal</th>
             <th class="p-3 min-w-[180px]">Categoría (group-title)</th>
-            <th class="p-3 min-w-[240px]">EPG ID (tvg-id)</th>
+            <th class="p-3 min-w-[220px]">EPG ID (tvg-id)</th>
             <th class="p-3 w-16 text-center">Acción</th>
           </tr>
         </thead>
         <tbody id="channelTableBody" class="divide-y divide-slate-800">
           <tr>
             <td colspan="5" class="p-8 text-center text-slate-500">
-              Toca "📂 Cargar M3U" arriba para empezar a editar.
+              Sube un archivo .m3u arriba para empezar a editar.
             </td>
           </tr>
         </tbody>
@@ -117,130 +113,61 @@
     </div>
   </main>
 
-  <!-- DESPLEGABLE FLOTANTE INTEGRADO EN EL CAMPO EPG ID -->
-  <div id="inlineEpgDropdown" class="hidden fixed z-50 bg-slate-900 border border-sky-500/70 rounded-lg shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-800"></div>
+  <!-- LISTA DESPLEGABLE DE IDS EPG -->
+  <datalist id="epgIdList"></datalist>
 
-  <!-- MOTOR DE BÚSQUEDA DEL CATÁLOGO TXT -->
-  <script src="epg-matcher.js" onerror="window.__epgMatcherLoadFailed = true;"></script>
+  <script src="epg-matcher.js"></script>
 
   <script>
     // ESTADO GLOBAL DE LA APP
     let channels = [];
     let epgChannels = [];
     let isAiBusy = false;
-    let activeEpgInput = null;
-    let activeChannelId = null;
     const TXT_STORAGE_KEY = 'm3u_epg_catalog_raw_v1';
 
-    const triggerM3uBtn = document.getElementById('triggerM3uBtn');
     const m3uInput = document.getElementById('m3uInput');
     const exportBtn = document.getElementById('exportBtn');
     const searchInput = document.getElementById('searchInput');
     const channelCount = document.getElementById('channelCount');
     const tableBody = document.getElementById('channelTableBody');
-    const inlineEpgDropdown = document.getElementById('inlineEpgDropdown');
 
     const epgUrlInput = document.getElementById('epgUrlInput');
     const loadEpgUrlBtn = document.getElementById('loadEpgUrlBtn');
-    const triggerEpgFileBtn = document.getElementById('triggerEpgFileBtn');
     const epgFileInput = document.getElementById('epgFileInput');
-    const triggerTxtFileBtn = document.getElementById('triggerTxtFileBtn');
     const idTxtFileInput = document.getElementById('idTxtFileInput');
     const epgStatus = document.getElementById('epgStatus');
     const txtCatalogStatus = document.getElementById('txtCatalogStatus');
+    const epgIdList = document.getElementById('epgIdList');
 
     const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
     const geminiModelSelect = document.getElementById('geminiModelSelect');
     const aiGroupBtn = document.getElementById('aiGroupBtn');
-    const localEpgMatchBtn = document.getElementById('localEpgMatchBtn');
     const aiEpgBtn = document.getElementById('aiEpgBtn');
     const overwriteEpgCheckbox = document.getElementById('overwriteEpgCheckbox');
     const aiStatus = document.getElementById('aiStatus');
 
-    // Disparadores explícitos para botones de archivo (más estables en móvil)
-    triggerM3uBtn.addEventListener('click', () => {
-      m3uInput.value = '';
-      m3uInput.click();
-    });
-
-    triggerEpgFileBtn.addEventListener('click', () => {
-      epgFileInput.value = '';
-      epgFileInput.click();
-    });
-
-    triggerTxtFileBtn.addEventListener('click', () => {
-      idTxtFileInput.value = '';
-      idTxtFileInput.click();
-    });
-
     // Cargar API Key y modelo guardados en localStorage
-    try {
-      geminiApiKeyInput.value = localStorage.getItem('m3u_gemini_api_key') || '';
-      if (localStorage.getItem('m3u_gemini_model')) {
-        geminiModelSelect.value = localStorage.getItem('m3u_gemini_model');
-      }
-    } catch (_) {}
+    geminiApiKeyInput.value = localStorage.getItem('m3u_gemini_api_key') || '';
+    if (localStorage.getItem('m3u_gemini_model')) {
+      geminiModelSelect.value = localStorage.getItem('m3u_gemini_model');
+    }
 
     geminiApiKeyInput.addEventListener('change', () => {
-      try {
-        localStorage.setItem('m3u_gemini_api_key', geminiApiKeyInput.value.trim());
-      } catch (_) {}
+      localStorage.setItem('m3u_gemini_api_key', geminiApiKeyInput.value.trim());
     });
 
     geminiModelSelect.addEventListener('change', () => {
-      try {
-        localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
-      } catch (_) {}
+      localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
     });
 
     // ==========================================
-    // CARGA DE CATÁLOGO TXT (lista_todos_los_ids.txt)
+    // CATÁLOGO DE IDS EN TXT (lista_todos_los_ids.txt)
     // ==========================================
-    function fallbackParseTxt(rawText) {
-      const lines = rawText.split(/\r?\n/);
-      const entries = [];
-      let currentSource = 'TXT';
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        const srcMatch = line.match(/^Fuente\s+\d+\s*:\s*(https?:\/\/\S+)/i);
-        if (srcMatch) {
-          currentSource = srcMatch[1].trim().split('/').pop() || 'TXT';
-          continue;
-        }
-        if (line.startsWith('REPORTE') || line.startsWith('===') || line.startsWith('---') || /^Total\s+canales/i.test(line)) {
-          continue;
-        }
-        const cleanId = line.replace(/\s*\(iptv-epg\)\s*$/i, '').replace(/^-\s*|\s*-$/g, '').trim();
-        if (cleanId) {
-          entries.push({ id: cleanId, sourceLabel: currentSource });
-        }
-      }
-      return entries;
-    }
-
-    function syncTxtCatalogToApp(rawText, save = true) {
-      if (!rawText || !rawText.trim()) {
-        txtCatalogStatus.textContent = '⚠️ El archivo TXT está vacío.';
-        return;
-      }
-
-      let totalIds = 0;
-      let totalSources = 1;
-      let parsedEntries = [];
-
-      if (window.epgCatalog && typeof window.epgCatalog.loadFromText === 'function') {
-        const info = window.epgCatalog.loadFromText(rawText);
-        totalIds = info.totalIds;
-        totalSources = info.totalSources;
-        parsedEntries = window.epgCatalog.entries;
-      } else {
-        parsedEntries = fallbackParseTxt(rawText);
-        totalIds = parsedEntries.length;
-      }
-
-      if (!totalIds) {
-        txtCatalogStatus.textContent = '⚠️ No se encontraron IDs válidos en el archivo TXT.';
+    function applyTxtCatalog(rawText, save = true) {
+      if (!window.epgCatalog || !rawText) return;
+      const info = window.epgCatalog.loadFromText(rawText);
+      if (!info.totalIds) {
+        txtCatalogStatus.textContent = 'Catálogo TXT: no se encontraron IDs válidos.';
         return;
       }
 
@@ -251,157 +178,55 @@
       }
 
       const existingIds = new Set(epgChannels.map(e => e.id));
-      for (const entry of parsedEntries) {
+      for (const entry of window.epgCatalog.entries) {
         if (!existingIds.has(entry.id)) {
           epgChannels.push({ id: entry.id, name: entry.sourceLabel });
           existingIds.add(entry.id);
         }
       }
 
-      txtCatalogStatus.textContent = `✅ Catálogo TXT: ${totalIds} IDs en ${totalSources} fuentes.`;
+      populateEpgDatalist(epgChannels);
+      txtCatalogStatus.textContent = `✅ Catálogo TXT: ${info.totalIds} IDs en ${info.totalSources} fuentes.`;
       txtCatalogStatus.className = 'text-xs text-emerald-400 mt-1';
       updateButtonStates();
     }
 
     idTxtFileInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
+      const file = e.target.files[0];
       if (!file) return;
 
-      txtCatalogStatus.textContent = `Leyendo ${file.name}...`;
+      txtCatalogStatus.textContent = 'Leyendo archivo TXT...';
       const reader = new FileReader();
       reader.onload = (ev) => {
-        try {
-          syncTxtCatalogToApp(String(ev.target.result || ''), true);
-        } catch (err) {
-          txtCatalogStatus.textContent = `❌ Error al procesar TXT: ${err.message}`;
-        }
+        applyTxtCatalog(ev.target.result || '', true);
       };
       reader.onerror = () => {
-        txtCatalogStatus.textContent = '❌ No se pudo leer el archivo TXT.';
+        txtCatalogStatus.textContent = '❌ Error al leer el archivo TXT';
       };
       reader.readAsText(file, 'utf-8');
     });
 
-    // Restaurar TXT guardado al iniciar
-    try {
-      const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
-      if (savedTxt) {
-        syncTxtCatalogToApp(savedTxt, false);
-      } else if (window.__epgMatcherLoadFailed) {
-        txtCatalogStatus.textContent = '⚠️ epg-matcher.js no cargó (se usará parser interno). Sube lista_todos_los_ids.txt.';
-      }
-    } catch (_) {}
-
-    // ==========================================
-    // BUSCADOR INTEGRADO EN CADA CAMPO EPG ID
-    // ==========================================
-    function openInlineEpgSearch(inputEl, channelId) {
-      activeEpgInput = inputEl;
-      activeChannelId = channelId;
-      updateInlineEpgDropdown();
+    const savedTxt = localStorage.getItem(TXT_STORAGE_KEY);
+    if (savedTxt) {
+      applyTxtCatalog(savedTxt, false);
     }
-
-    function updateInlineEpgDropdown() {
-      if (!activeEpgInput) return;
-
-      const channel = channels.find(c => c.id === activeChannelId);
-      const typed = activeEpgInput.value.trim();
-      const query = typed || (channel ? channel.name : '');
-
-      let results = [];
-      if (window.epgCatalog && window.epgCatalog.entries && window.epgCatalog.entries.length > 0 && query) {
-        results = window.epgCatalog.search(query, 25).map(m => ({
-          id: m.id,
-          source: m.sourceLabel
-        }));
-      } else if (epgChannels.length > 0 && query) {
-        const qLower = query.toLowerCase();
-        results = epgChannels
-          .filter(e => e.id.toLowerCase().includes(qLower) || (e.name && e.name.toLowerCase().includes(qLower)))
-          .slice(0, 25)
-          .map(e => ({ id: e.id, source: e.name || 'XMLTV' }));
-      }
-
-      if (results.length === 0) {
-        inlineEpgDropdown.classList.add('hidden');
-        return;
-      }
-
-      const rect = activeEpgInput.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const dropdownWidth = Math.max(rect.width, 260);
-
-      inlineEpgDropdown.style.width = `${Math.min(dropdownWidth, window.innerWidth - 16)}px`;
-      inlineEpgDropdown.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8))}px`;
-
-      if (spaceBelow < 220 && rect.top > 220) {
-        inlineEpgDropdown.style.top = 'auto';
-        inlineEpgDropdown.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-      } else {
-        inlineEpgDropdown.style.bottom = 'auto';
-        inlineEpgDropdown.style.top = `${rect.bottom + 4}px`;
-      }
-
-      inlineEpgDropdown.innerHTML = results.map(item => `
-        <button type="button"
-          onmousedown="selectInlineEpgId('${escapeJs(item.id)}')"
-          class="w-full text-left px-3 py-2 hover:bg-sky-900/50 active:bg-sky-800/60 flex items-center justify-between gap-2 transition">
-          <span class="text-xs font-semibold text-sky-300 break-all">${escapeHtmlText(item.id)}</span>
-          <span class="text-[10px] text-slate-400 shrink-0">${escapeHtmlText(item.source)}</span>
-        </button>
-      `).join('');
-
-      inlineEpgDropdown.classList.remove('hidden');
-    }
-
-    function selectInlineEpgId(chosenId) {
-      if (activeEpgInput && activeChannelId !== null) {
-        activeEpgInput.value = chosenId;
-        updateChannel(activeChannelId, 'tvgId', chosenId);
-      }
-      closeInlineEpgDropdown();
-    }
-
-    function closeInlineEpgDropdown() {
-      inlineEpgDropdown.classList.add('hidden');
-      activeEpgInput = null;
-      activeChannelId = null;
-    }
-
-    document.addEventListener('click', (e) => {
-      if (activeEpgInput && e.target !== activeEpgInput && !inlineEpgDropdown.contains(e.target)) {
-        closeInlineEpgDropdown();
-      }
-    });
-
-    window.addEventListener('scroll', () => {
-      if (activeEpgInput) updateInlineEpgDropdown();
-    }, true);
-
-    window.addEventListener('resize', () => {
-      if (activeEpgInput) updateInlineEpgDropdown();
-    });
 
     // ==========================================
     // SECCIÓN M3U
     // ==========================================
     m3uInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
+      const file = e.target.files[0];
       if (!file) return;
 
-      channelCount.textContent = `Leyendo ${file.name}...`;
+      channelCount.textContent = 'Leyendo archivo M3U...';
       const reader = new FileReader();
       reader.onload = (event) => {
-        try {
-          parseM3U(String(event.target.result || ''));
-        } catch (err) {
-          channelCount.textContent = `❌ Error al parsear M3U: ${err.message}`;
-        }
+        parseM3U(event.target.result);
       };
       reader.onerror = () => {
         channelCount.textContent = '❌ Error al leer el archivo M3U';
       };
-      reader.readAsText(file, 'utf-8');
+      reader.readAsText(file);
     });
 
     function parseM3U(content) {
@@ -477,10 +302,10 @@
     }
 
     epgFileInput.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
+      const file = e.target.files[0];
       if (!file) return;
 
-      epgStatus.textContent = `Leyendo ${file.name}...`;
+      epgStatus.textContent = 'Leyendo archivo EPG...';
       epgStatus.className = 'text-xs text-sky-400 mt-1.5';
 
       try {
@@ -562,7 +387,7 @@
         }
 
         epgChannels = parsed;
-        if (window.epgCatalog && window.epgCatalog.entries && window.epgCatalog.entries.length > 0) {
+        if (window.epgCatalog && window.epgCatalog.entries.length > 0) {
           const existingIds = new Set(epgChannels.map(e => e.id));
           for (const entry of window.epgCatalog.entries) {
             if (!existingIds.has(entry.id)) {
@@ -571,6 +396,8 @@
             }
           }
         }
+
+        populateEpgDatalist(epgChannels);
 
         epgStatus.textContent = `✅ EPG cargada: ${epgChannels.length} IDs disponibles.`;
         epgStatus.className = 'text-xs text-emerald-400 mt-1.5';
@@ -582,36 +409,20 @@
       }
     }
 
-    function updateButtonStates() {
-      const hasTxtCatalog = Boolean(window.epgCatalog && window.epgCatalog.entries && window.epgCatalog.entries.length > 0);
-      exportBtn.disabled = channels.length === 0 || isAiBusy;
-      aiGroupBtn.disabled = channels.length === 0 || isAiBusy;
-      localEpgMatchBtn.disabled = !(channels.length > 0 && hasTxtCatalog) || isAiBusy;
-      aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0) || isAiBusy;
+    function populateEpgDatalist(list) {
+      const optionsHtml = list.slice(0, 2500).map(ch => {
+        const label = ch.name ? `${ch.id} — ${ch.name}` : ch.id;
+        return `<option value="${escapeHtml(ch.id)}" label="${escapeHtml(label)}"></option>`;
+      }).join('');
+
+      epgIdList.innerHTML = optionsHtml;
     }
 
-    // ==========================================
-    // AUTO-EPG RÁPIDO DESDE CATÁLOGO TXT
-    // ==========================================
-    localEpgMatchBtn.addEventListener('click', () => {
-      if (!window.epgCatalog || channels.length === 0) return;
-
-      const overwrite = overwriteEpgCheckbox.checked;
-      let assignedCount = 0;
-
-      for (const ch of channels) {
-        if (!overwrite && ch.tvgId) continue;
-        const matches = window.epgCatalog.search(ch.name, 1);
-        if (matches.length > 0 && matches[0].score >= 75) {
-          ch.tvgId = matches[0].id;
-          assignedCount++;
-        }
-      }
-
-      filterChannels();
-      aiStatus.textContent = `⚡ Auto-EPG (TXT): asignados ${assignedCount} IDs automáticamente.`;
-      aiStatus.className = 'text-xs text-teal-300 mt-1.5';
-    });
+    function updateButtonStates() {
+      exportBtn.disabled = channels.length === 0 || isAiBusy;
+      aiGroupBtn.disabled = channels.length === 0 || isAiBusy;
+      aiEpgBtn.disabled = !(channels.length > 0 && epgChannels.length > 0) || isAiBusy;
+    }
 
     // ==========================================
     // SECCIÓN GEMINI IA (EN BLOQUE)
@@ -621,9 +432,7 @@
       if (!apiKey) {
         throw new Error('Ingresa primero tu Gemini API Key.');
       }
-      try {
-        localStorage.setItem('m3u_gemini_api_key', apiKey);
-      } catch (_) {}
+      localStorage.setItem('m3u_gemini_api_key', apiKey);
 
       const model = geminiModelSelect.value;
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -708,4 +517,172 @@ ${JSON.stringify(batch)}`;
         aiStatus.textContent = `❌ Error IA (Categorías): ${err.message}`;
         aiStatus.className = 'text-xs text-rose-400 mt-1.5';
       } finally {
-        is
+        isAiBusy = false;
+        updateButtonStates();
+      }
+    });
+
+    // 2. AUTO-ASIGNAR EPG EN MASA
+    aiEpgBtn.addEventListener('click', async () => {
+      if (channels.length === 0 || epgChannels.length === 0 || isAiBusy) return;
+
+      const overwrite = overwriteEpgCheckbox.checked;
+      const candidates = channels.filter(c => overwrite || !c.tvgId);
+
+      if (candidates.length === 0) {
+        aiStatus.textContent = 'Todos los canales ya tienen EPG ID. Marca "Sobrescribir EPG existentes" si quieres reasignar.';
+        aiStatus.className = 'text-xs text-amber-400 mt-1.5';
+        return;
+      }
+
+      isAiBusy = true;
+      updateButtonStates();
+      aiStatus.className = 'text-xs text-indigo-300 mt-1.5';
+
+      const epgCatalog = epgChannels.slice(0, 1500).map(e => ({
+        id: e.id,
+        name: e.name
+      }));
+      const validIds = new Set(epgChannels.map(e => e.id));
+
+      const batchSize = 40;
+      let assignedCount = 0;
+
+      try {
+        for (let i = 0; i < candidates.length; i += batchSize) {
+          const batch = candidates.slice(i, i + batchSize).map(c => ({
+            id: c.id,
+            name: c.name
+          }));
+
+          aiStatus.textContent = `🤖 Asignando EPG (${Math.min(i + batch.length, candidates.length)} / ${candidates.length})...`;
+
+          const prompt = `Asigna a cada canal de la lista el "tvg_id" más adecuado del catálogo EPG proporcionado, basándote en el nombre del canal.
+Reglas:
+- Usa SOLO un "id" exacto del catálogo EPG.
+- Ignora prefijos de calidad o país como FHD, HD, SD, 4K, LATAM, ES, MX si no forman parte del ID.
+- Si no hay una coincidencia clara y segura, devuelve "".
+- Responde ÚNICAMENTE con un array JSON de objetos con la forma [{"id": numero_canal, "tvg_id": "id_del_catalogo_o_vacio"}].
+
+Canales a asignar:
+${JSON.stringify(batch)}
+
+Catálogo EPG disponible:
+${JSON.stringify(epgCatalog)}`;
+
+          const results = await callGeminiJson(prompt);
+          if (Array.isArray(results)) {
+            results.forEach(item => {
+              const target = channels.find(c => c.id === item.id);
+              const candidateId = item.tvg_id ? String(item.tvg_id).trim() : '';
+              if (target && candidateId && validIds.has(candidateId)) {
+                target.tvgId = candidateId;
+                assignedCount++;
+              }
+            });
+          }
+        }
+
+        filterChannels();
+        aiStatus.textContent = `✅ EPG asignada automáticamente a ${assignedCount} canales.`;
+        aiStatus.className = 'text-xs text-emerald-400 mt-1.5';
+      } catch (err) {
+        console.error(err);
+        aiStatus.textContent = `❌ Error IA (EPG): ${err.message}`;
+        aiStatus.className = 'text-xs text-rose-400 mt-1.5';
+      } finally {
+        isAiBusy = false;
+        updateButtonStates();
+      }
+    });
+
+    // ==========================================
+    // TABLA, EDICIÓN Y EXPORTACIÓN
+    // ==========================================
+    function renderTable(list) {
+      channelCount.textContent = `${list.length} canales mostrados (Total: ${channels.length})`;
+
+      if (list.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500">No se encontraron canales.</td></tr>`;
+        return;
+      }
+
+      const visibleList = list.slice(0, 300);
+
+      tableBody.innerHTML = visibleList.map((ch) => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="p-2.5 text-slate-500 text-xs">${ch.id + 1}</td>
+          <td class="p-2.5">
+            <input type="text" value="${escapeHtml(ch.name)}"
+              onchange="updateChannel(${ch.id}, 'name', this.value)"
+              class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm" />
+          </td>
+          <td class="p-2.5">
+            <input type="text" value="${escapeHtml(ch.group)}"
+              onchange="updateChannel(${ch.id}, 'group', this.value)"
+              class="w-full bg-slate-950/60 border border-slate-800 focus:border-emerald-500 rounded px-2 py-1 text-sm text-amber-300" />
+          </td>
+          <td class="p-2.5">
+            <input type="text" list="epgIdList" value="${escapeHtml(ch.tvgId)}" placeholder="Buscar o escribir EPG ID..."
+              onchange="updateChannel(${ch.id}, 'tvgId', this.value)"
+              class="w-full bg-slate-950/60 border border-slate-800 focus:border-sky-500 rounded px-2 py-1 text-sm text-sky-300" />
+          </td>
+          <td class="p-2.5 text-center">
+            <button onclick="deleteChannel(${ch.id})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 rounded bg-rose-950/40">
+              ✕
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateChannel(id, field, value) {
+      const channel = channels.find(c => c.id === id);
+      if (channel) channel[field] = value.trim();
+    }
+
+    function deleteChannel(id) {
+      channels = channels.filter(c => c.id !== id);
+      filterChannels();
+    }
+
+    searchInput.addEventListener('input', filterChannels);
+
+    function filterChannels() {
+      const q = searchInput.value.toLowerCase();
+      const filtered = channels.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        c.group.toLowerCase().includes(q) ||
+        c.tvgId.toLowerCase().includes(q)
+      );
+      renderTable(filtered);
+    }
+
+    exportBtn.addEventListener('click', () => {
+      const usedSources = (window.epgCatalog && typeof window.epgCatalog.getUsedSourcesForIds === 'function')
+        ? window.epgCatalog.getUsedSourcesForIds(channels.map(c => c.tvgId))
+        : [];
+
+      let m3uOutput = usedSources.length > 0
+        ? `#EXTM3U url-tvg="${usedSources.join(',')}"\n`
+        : '#EXTM3U\n';
+
+      channels.forEach(ch => {
+        m3uOutput += `#EXTINF:-1 tvg-id="${ch.tvgId}" tvg-logo="${ch.tvgLogo}" group-title="${ch.group}",${ch.name}\n${ch.url}\n`;
+      });
+
+      const blob = new Blob([m3uOutput], { type: 'audio/x-mpegurl' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'lista_editada.m3u';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function escapeHtml(text) {
+      return String(text || '').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
