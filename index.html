@@ -117,7 +117,7 @@
             <th class="p-3 min-w-[200px]">Nombre del Canal</th>
             <th class="p-3 min-w-[180px]">Categoría (group-title)</th>
             <th class="p-3 min-w-[240px]">EPG ID (tvg-id)</th>
-            <th class="p-3 w-16 text-center">Acción</th>
+            <th class="py-3 px-2 w-24 text-right">Acción</th>
           </tr>
         </thead>
         <tbody id="channelTableBody" class="divide-y divide-slate-800">
@@ -133,6 +133,30 @@
 
   <!-- MENÚ DESPLEGABLE DE COINCIDENCIAS EPG -->
   <div id="epgSearchMenu" class="hidden fixed z-50 bg-slate-900 border border-sky-500 rounded-lg shadow-2xl max-h-60 overflow-y-auto divide-y divide-slate-800"></div>
+
+  <!-- MODAL DE ADVERTENCIA AL ELIMINAR CANAL -->
+  <div id="deleteChannelModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-rose-500/50 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2 text-rose-400 font-bold text-base">
+          <span>⚠️ Advertencia</span>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          ¿Seguro que deseas eliminar este canal de la lista? Esta acción quitará el canal antes de exportar tu archivo M3U.
+        </p>
+        <p id="deleteModalChannelName" class="text-xs font-semibold text-amber-300 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 truncate"></p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeDeleteModal()" class="text-xs text-slate-300 bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="confirmDeleteChannel()" class="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 px-4 py-2 rounded-lg transition">
+          🗑️ Sí, eliminar
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL PARA EDITAR LOGO DEL CANAL (BUSCADOR TXT + URL + ARCHIVO) -->
   <div id="logoEditorModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
@@ -207,6 +231,7 @@
     let currentEpgInput = null;
     let currentChannelId = null;
     let editingLogoChannelId = null;
+    let pendingDeleteChannelId = null;
 
     const DEFAULT_IDS_TXT_URL = './lista_todos_los_ids.txt';
     const DEFAULT_LOGOS_TXT_URL = './urls_estandarizadas.txt';
@@ -251,6 +276,9 @@
     const overwriteLogoCheckbox = document.getElementById('overwriteLogoCheckbox');
     const aiStatus = document.getElementById('aiStatus');
 
+    const deleteChannelModal = document.getElementById('deleteChannelModal');
+    const deleteModalChannelName = document.getElementById('deleteModalChannelName');
+
     const logoEditorModal = document.getElementById('logoEditorModal');
     const logoModalChannelName = document.getElementById('logoModalChannelName');
     const logoModalPreviewImg = document.getElementById('logoModalPreviewImg');
@@ -274,6 +302,32 @@
     geminiModelSelect.addEventListener('change', () => {
       localStorage.setItem('m3u_gemini_model', geminiModelSelect.value);
     });
+
+    // ==========================================
+    // MODAL DE ADVERTENCIA AL ELIMINAR CANAL
+    // ==========================================
+    function openDeleteModal(channelId) {
+      const ch = channels.find(c => c.id === channelId);
+      if (!ch) return;
+
+      pendingDeleteChannelId = channelId;
+      deleteModalChannelName.textContent = `#${ch.id + 1} — ${ch.name}`;
+      deleteChannelModal.classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      deleteChannelModal.classList.add('hidden');
+      pendingDeleteChannelId = null;
+    }
+
+    function confirmDeleteChannel() {
+      if (pendingDeleteChannelId === null) return;
+      const targetId = pendingDeleteChannelId;
+      channels = channels.filter(c => c.id !== targetId);
+      closeDeleteModal();
+      updateButtonStates();
+      filterChannels();
+    }
 
     // ==========================================
     // MODAL DE LOGO POR CANAL (BUSCADOR + URL + ARCHIVO)
@@ -1249,10 +1303,17 @@ ${JSON.stringify(epgCatalog)}`;
               onchange="updateChannel(${ch.id}, 'tvgId', this.value)"
               class="w-full bg-slate-950/60 border border-slate-800 focus:border-sky-500 rounded px-2 py-1 text-sm text-sky-300" />
           </td>
-          <td class="p-2.5 text-center">
-            <button onclick="deleteChannel(${ch.id})" class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 rounded bg-rose-950/40">
-              ✕
-            </button>
+          <td class="py-2.5 px-1.5 text-right">
+            <div class="inline-flex items-center justify-end gap-1.5">
+              <button type="button" onclick="deleteChannel(${ch.id})" title="Quitar de vista"
+                class="text-rose-400 hover:text-rose-300 text-xs px-2 py-1 rounded bg-rose-950/40 transition">
+                ✕
+              </button>
+              <button type="button" onclick="openDeleteModal(${ch.id})" title="Eliminar canal con advertencia"
+                class="text-amber-300 hover:text-rose-300 text-xs px-2 py-1 rounded bg-slate-800/90 hover:bg-rose-950/50 border border-slate-700/80 transition">
+                🗑️
+              </button>
+            </div>
           </td>
         </tr>
       `).join('');
@@ -1265,6 +1326,7 @@ ${JSON.stringify(epgCatalog)}`;
 
     function deleteChannel(id) {
       channels = channels.filter(c => c.id !== id);
+      updateButtonStates();
       filterChannels();
     }
 
